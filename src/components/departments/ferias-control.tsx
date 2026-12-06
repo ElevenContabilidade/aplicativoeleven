@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Check, CalendarClock } from "lucide-react";
+import { Plus, Check, CalendarClock, UploadCloud } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAppStore } from "@/lib/store/app-store";
 import { FuncionarioFormDialog } from "@/components/departments/funcionario-form-dialog";
+import { FichaFuncionarioImportDialog } from "@/components/departments/ficha-funcionario-import-dialog";
 import { periodoAtivo, statusFerias, type StatusFerias } from "@/lib/ferias";
 import { formatDate } from "@/lib/utils";
 
@@ -24,6 +25,7 @@ export function FeriasControl() {
   const confirmarPeriodoFerias = useAppStore((s) => s.confirmarPeriodoFerias);
 
   const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const linhas = useMemo(() => {
     return funcionarios
@@ -43,7 +45,10 @@ export function FeriasControl() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><CalendarClock className="size-4 text-wine-600" /> Controle de férias</CardTitle>
-        <Button size="sm" onClick={() => setFormOpen(true)}><Plus className="size-3.5" /> Novo funcionário</Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}><UploadCloud className="size-3.5" /> Importar fichas</Button>
+          <Button size="sm" onClick={() => setFormOpen(true)}><Plus className="size-3.5" /> Novo funcionário</Button>
+        </div>
       </CardHeader>
       <CardContent className="overflow-x-auto pt-4">
         <Table>
@@ -113,6 +118,7 @@ export function FeriasControl() {
         </Table>
       </CardContent>
       <FuncionarioFormDialog open={formOpen} onOpenChange={setFormOpen} />
+      <FichaFuncionarioImportDialog open={importOpen} onOpenChange={setImportOpen} />
     </Card>
   );
 }
