@@ -310,6 +310,7 @@ interface AppState {
   updateConteudoPost: (id: string, patch: Partial<ConteudoPost>) => void;
   deleteConteudoPost: (id: string) => void;
   confirmarPeriodoFerias: (funcionarioId: string) => void;
+  desfazerUltimoPeriodoFerias: (funcionarioId: string) => void;
   updateDecimo13: (funcionarioId: string, ano: string, patch: Partial<{ primeiraParcelaPaga: boolean; segundaParcelaPaga: boolean }>) => void;
   iniciarRescisao: (funcionarioId: string, dataDesligamento: string, motivo?: string) => void;
   toggleRescisaoItem: (funcionarioId: string, itemId: string) => void;
@@ -1179,6 +1180,29 @@ export const useAppStore = create<AppState>()(
               historicoFerias: [...f.historicoFerias, registro],
               feriasProgramadasInicio: undefined,
               feriasProgramadasFim: undefined,
+            };
+          }),
+        }));
+        const funcionario = useAppStore.getState().funcionarios.find((f) => f.id === funcionarioId);
+        if (funcionario) pushFinanceiro("funcionarios", funcionarioId, funcionario.clienteId, funcionario);
+      },
+      /** Desfaz a última confirmação de férias (ex: confirmada no período
+       * aquisitivo errado por engano) — tira o último registro de
+       * historicoFerias e devolve as datas pra "férias programadas", pra
+       * conferir e confirmar de novo certo. Só mexe no último porque o
+       * período ativo é sempre calculado por historicoFerias.length (ver
+       * periodoAtivo em lib/ferias.ts): remover um registro do meio
+       * deixaria os índices seguintes incoerentes. */
+      desfazerUltimoPeriodoFerias: (funcionarioId) => {
+        set((s) => ({
+          funcionarios: s.funcionarios.map((f) => {
+            if (f.id !== funcionarioId || f.historicoFerias.length === 0) return f;
+            const ultimo = f.historicoFerias[f.historicoFerias.length - 1];
+            return {
+              ...f,
+              historicoFerias: f.historicoFerias.slice(0, -1),
+              feriasProgramadasInicio: ultimo.feriasInicio,
+              feriasProgramadasFim: ultimo.feriasFim,
             };
           }),
         }));
