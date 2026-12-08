@@ -6,7 +6,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Too
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAppStore } from "@/lib/store/app-store";
-import { CHECKLIST_STATUS, ROTINAS_FISCAIS_MENSAIS, rotinasFiscaisAnuais, rotinasFiscaisMensaisFor, setorAtendidoPelaEleven, clienteAtivoNaCompetencia, nomesParceirosDistintos, type ChecklistStatus, type Client } from "@/lib/types";
+import { CHECKLIST_STATUS, ROTINAS_FISCAIS_MENSAIS, rotinasFiscaisAnuais, rotinasFiscaisMensaisFor, setorAtendidoPelaEleven, clienteAtivoNaCompetencia, clienteEmServicoOuComCorteMarcado, nomesParceirosDistintos, type ChecklistStatus, type Client } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { maskCpf } from "@/lib/cnpj";
 import { competenciaAtual } from "@/lib/obrigacoes-departamentos";
@@ -110,7 +110,7 @@ export function FiscalChecklist() {
     () =>
       clients.filter(
         (c) =>
-          (c.status === "Ativo" || c.status === "Com pendência" || c.status === "Onboarding") &&
+          clienteEmServicoOuComCorteMarcado(c) &&
           setorAtendidoPelaEleven(c, "fiscal") &&
           !(c.dados.regimeTributario === "MEI" && !c.dados.contabilidadeRegular) &&
           (!somenteProprios || !c.dados.clienteParceiro) &&

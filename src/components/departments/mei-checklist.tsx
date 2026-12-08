@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { ArrowDown, ArrowUp, ArrowUpDown, Ban, Copy } from "lucide-react";
 import { useAppStore } from "@/lib/store/app-store";
-import { CHECKLIST_STATUS, ROTINAS_MEI, nomesParceirosDistintos, clienteAtivoNaCompetencia, type ChecklistStatus, type Client } from "@/lib/types";
+import { CHECKLIST_STATUS, ROTINAS_MEI, nomesParceirosDistintos, clienteAtivoNaCompetencia, clienteEmServicoOuComCorteMarcado, type ChecklistStatus, type Client } from "@/lib/types";
 import { competenciaAtual } from "@/lib/obrigacoes-departamentos";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +78,7 @@ export function MeiChecklist() {
     return clients.filter(
       (c) =>
         c.dados.regimeTributario === "MEI" &&
-        (c.status === "Ativo" || c.status === "Com pendência" || c.status === "Onboarding") &&
+        clienteEmServicoOuComCorteMarcado(c) &&
         clienteAtivoNaCompetencia(c, comp) &&
         (!somenteProprios || !c.dados.clienteParceiro) &&
         (!parceiroFiltro || c.dados.nomeParceiro === parceiroFiltro)

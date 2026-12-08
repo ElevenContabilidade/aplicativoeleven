@@ -18,6 +18,7 @@ import {
   rotinasPessoalMensalFor,
   setorAtendidoPelaEleven,
   clienteAtivoNaCompetencia,
+  clienteEmServicoOuComCorteMarcado,
   nomesParceirosDistintos,
   type ChecklistStatus,
   type Client,
@@ -79,7 +80,7 @@ export function PessoalChecklist() {
     () =>
       clients.filter(
         (c) =>
-          (c.status === "Ativo" || c.status === "Com pendência" || c.status === "Onboarding") &&
+          clienteEmServicoOuComCorteMarcado(c) &&
           setorAtendidoPelaEleven(c, "pessoal") &&
           (!somenteProprios || !c.dados.clienteParceiro) &&
           (!parceiroFiltro || c.dados.nomeParceiro === parceiroFiltro)

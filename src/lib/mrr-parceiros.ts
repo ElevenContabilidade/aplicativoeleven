@@ -1,7 +1,6 @@
-import type { BoletoMensal, Client, ClientStatus, RecebimentoParceiroMensal, ExtraParceiro, PagamentoExtraParceiroMensal } from "@/lib/types";
+import type { BoletoMensal, Client, RecebimentoParceiroMensal, ExtraParceiro, PagamentoExtraParceiroMensal } from "@/lib/types";
+import { clienteEmServicoOuComCorteMarcado } from "@/lib/types";
 import { valorMensalidadeNaCompetencia } from "@/lib/boleto";
-
-const STATUS_FORA_DO_MRR: ClientStatus[] = ["Suspenso", "Em processo de cancelamento", "Encerrado"];
 
 /** Quanto os clientes de parceiro (pagam via PIX, controlados em Parceiros)
  * somam num conjunto de competências (YYYY-MM) — usa o valor ajustado por
@@ -72,9 +71,11 @@ export function mrrDoPeriodo(
   competencia: string
 ): MrrDoPeriodo {
   const clientesAssessoriaMensal = clients.filter((c) => {
-    if (c.dados.clienteParceiro || !(c.financeiro.valorMensal > 0) || STATUS_FORA_DO_MRR.includes(c.status)) return false;
+    if (c.dados.clienteParceiro || !(c.financeiro.valorMensal > 0) || !clienteEmServicoOuComCorteMarcado(c)) return false;
     const inicio = c.financeiro.inicioContrato?.slice(0, 7);
     if (inicio && inicio > competencia) return false;
+    const fim = c.financeiro.fimObrigacoes;
+    if (fim && competencia >= fim.slice(0, competencia.length)) return false;
     return true;
   });
   const clientesDiretos = clientesAssessoriaMensal

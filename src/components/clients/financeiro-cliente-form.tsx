@@ -62,6 +62,19 @@ export function FinanceiroClienteForm({ client }: { client: Client }) {
             </p>
           </div>
           <div>
+            <Label className="mb-1 block">Fim das obrigações (opcional)</Label>
+            <Input
+              type="month"
+              value={form.fimObrigacoes ?? ""}
+              onChange={(e) => set("fimObrigacoes", e.target.value || undefined)}
+            />
+            <p className="mt-1 text-[11px] text-sand-400">
+              Preencha quando a empresa for baixada/encerrada no meio do caminho: a partir desse mês (inclusive), o cliente some das
+              rotinas de Fiscal/Contábil/Pessoal/MEI, de Obrigações e do MRR — os meses anteriores continuam normalmente, mesmo
+              marcando o cadastro como &quot;Encerrado&quot;. Ex: ativo até 10/2026, baixado a partir de 11/2026 → preencha 2026-11.
+            </p>
+          </div>
+          <div>
             <Label className="mb-1 block">Reajuste</Label>
             <Input value={form.reajuste ?? ""} onChange={(e) => set("reajuste", e.target.value)} placeholder="Ex: anual, IGP-M" />
           </div>

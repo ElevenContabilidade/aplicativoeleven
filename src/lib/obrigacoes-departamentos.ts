@@ -8,6 +8,7 @@ import {
   rotinasPessoalMensalFor,
   setorAtendidoPelaEleven,
   clienteAtivoNaCompetencia,
+  clienteEmServicoOuComCorteMarcado,
   type Client,
   type ChecklistEntry,
   type ChecklistStatus,
@@ -117,7 +118,7 @@ export function vencimentoRotina(tipo: string, competencia: string, overrides: R
 function clientesAtivosNoSetor(clients: Client[], setor: "fiscal" | "contabil" | "pessoal", competencia: string): Client[] {
   return clients.filter(
     (c) =>
-      (c.status === "Ativo" || c.status === "Com pendência" || c.status === "Onboarding") &&
+      clienteEmServicoOuComCorteMarcado(c) &&
       setorAtendidoPelaEleven(c, setor) &&
       clienteAtivoNaCompetencia(c, competencia)
   );
@@ -222,7 +223,7 @@ export function rotinasDepartamentosDoMes(
   for (const c of clients.filter(
     (cl) =>
       cl.dados.regimeTributario === "MEI" &&
-      (cl.status === "Ativo" || cl.status === "Com pendência" || cl.status === "Onboarding") &&
+      clienteEmServicoOuComCorteMarcado(cl) &&
       clienteAtivoNaCompetencia(cl, competencia)
   )) {
     for (const rotina of ROTINAS_MEI) {

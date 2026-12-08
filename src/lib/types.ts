@@ -542,6 +542,15 @@ export interface FinanceiroCliente {
    * Halle, assinado no final de outubro) mas o primeiro mês de rotina de
    * verdade só começa no mês seguinte. */
   inicioObrigacoes?: string;
+  /** Competência (YYYY-MM) a partir da qual as obrigações/rotinas desse
+   * cliente PARAM de aparecer em Fiscal/Contábil/Pessoal/MEI/Obrigações e no
+   * MRR/Financeiro — ausente = não tem corte (comportamento padrão). Existe
+   * pra quando a empresa é baixada/encerrada no meio do caminho (ex: ativa
+   * até a competência 10/2026, baixada a partir de 11/2026): sem isso,
+   * marcar o cliente como "Encerrado" o escondia também dos meses
+   * anteriores, em que ele ainda era atendido de verdade — apagando o
+   * histórico de obrigações e pagamentos já fechados daquele período. */
+  fimObrigacoes?: string;
   reajuste?: string;
   /** Data do último reajuste de honorário aplicado — quando ausente, o
    * início do contrato vale como referência. Alimenta o alerta de "reajuste
@@ -662,8 +671,22 @@ export function nomesParceirosConhecidos(
  * (mensal) ou "YYYY" (anual). */
 export function clienteAtivoNaCompetencia(client: Pick<Client, "financeiro">, competencia: string): boolean {
   const inicio = client.financeiro.inicioObrigacoes || client.financeiro.inicioContrato;
-  if (!inicio) return true;
-  return competencia >= inicio.slice(0, competencia.length);
+  if (inicio && competencia < inicio.slice(0, competencia.length)) return false;
+  const fim = client.financeiro.fimObrigacoes;
+  if (fim && competencia >= fim.slice(0, competencia.length)) return false;
+  return true;
+}
+
+/** Cliente em status de serviço de verdade (Ativo/Com pendência/Onboarding)
+ * sempre conta — quem já parou (Suspenso/Em processo de cancelamento/
+ * Encerrado) só entra nas rotinas/MRR quando financeiro.fimObrigacoes está
+ * marcado, porque aí clienteAtivoNaCompetencia já sabe filtrar certinho por
+ * competência (deixa passar os meses anteriores ao corte, barra os
+ * posteriores); sem o corte marcado, mantém o comportamento de sempre
+ * (some de tudo assim que para de ser atendido). */
+export function clienteEmServicoOuComCorteMarcado(client: Pick<Client, "status" | "financeiro">): boolean {
+  if (client.status === "Ativo" || client.status === "Com pendência" || client.status === "Onboarding") return true;
+  return !!client.financeiro.fimObrigacoes;
 }
 
 export interface NotaDepartamento {

@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { ArrowDown, ArrowUp, ArrowUpDown, Ban, Copy } from "lucide-react";
 import { useAppStore } from "@/lib/store/app-store";
-import { CHECKLIST_STATUS, ROTINAS_CONTABEIS_MENSAIS, ROTINAS_CONTABEIS_ANUAIS, rotinasContabeisFor, setorAtendidoPelaEleven, clienteAtivoNaCompetencia, nomesParceirosDistintos, type ChecklistStatus, type Client } from "@/lib/types";
+import { CHECKLIST_STATUS, ROTINAS_CONTABEIS_MENSAIS, ROTINAS_CONTABEIS_ANUAIS, rotinasContabeisFor, setorAtendidoPelaEleven, clienteAtivoNaCompetencia, clienteEmServicoOuComCorteMarcado, nomesParceirosDistintos, type ChecklistStatus, type Client } from "@/lib/types";
 import { competenciaAtual } from "@/lib/obrigacoes-departamentos";
 import { cn } from "@/lib/utils";
 
@@ -69,7 +69,7 @@ export function ContabilChecklist() {
     () =>
       clients.filter(
         (c) =>
-          (c.status === "Ativo" || c.status === "Com pendência" || c.status === "Onboarding") &&
+          clienteEmServicoOuComCorteMarcado(c) &&
           setorAtendidoPelaEleven(c, "contabil") &&
           (!somenteProprios || !c.dados.clienteParceiro) &&
           (!parceiroFiltro || c.dados.nomeParceiro === parceiroFiltro)
