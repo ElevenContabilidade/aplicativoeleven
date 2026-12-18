@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { OrdenarHead } from "@/components/ui/ordenar-head";
 import { useAppStore } from "@/lib/store/app-store";
 import { FuncionarioFormDialog } from "@/components/departments/funcionario-form-dialog";
 import { FichaFuncionarioImportDialog } from "@/components/departments/ficha-funcionario-import-dialog";
@@ -31,8 +32,21 @@ export function FeriasControl() {
   const [importOpen, setImportOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  type ColunaOrdenar = "cliente" | "funcionario" | "admissao" | "periodoAquisitivo" | "prazoLimite" | "status" | "historico";
+  const [ordenar, setOrdenar] = useState<{ column: ColunaOrdenar; direction: "asc" | "desc" } | null>({
+    column: "prazoLimite",
+    direction: "asc",
+  });
+
+  function toggleOrdenar(column: ColunaOrdenar) {
+    setOrdenar((atual) => {
+      if (!atual || atual.column !== column) return { column, direction: "asc" };
+      return atual.direction === "asc" ? { column, direction: "desc" } : null;
+    });
+  }
+
   const linhas = useMemo(() => {
-    return funcionarios
+    const base = funcionarios
       .filter((f) => f.ativo)
       .map((f) => {
         const cliente = clients.find((c) => c.id === f.clienteId);
@@ -41,9 +55,30 @@ export function FeriasControl() {
         const status = statusFerias(periodo.prazoLimite);
         return { funcionario: f, cliente, periodo, status };
       })
-      .filter((l): l is NonNullable<typeof l> => l !== null)
-      .sort((a, b) => a.periodo.prazoLimite.localeCompare(b.periodo.prazoLimite));
-  }, [funcionarios, clients]);
+      .filter((l): l is NonNullable<typeof l> => l !== null);
+
+    if (!ordenar) return base.sort((a, b) => a.periodo.prazoLimite.localeCompare(b.periodo.prazoLimite));
+
+    const { column, direction } = ordenar;
+    const mult = direction === "asc" ? 1 : -1;
+    const valor = (l: (typeof base)[number]): string | number => {
+      switch (column) {
+        case "cliente": return l.cliente!.dados.razaoSocial;
+        case "funcionario": return l.funcionario.nome;
+        case "admissao": return l.funcionario.dataAdmissao;
+        case "periodoAquisitivo": return l.periodo.periodoInicio;
+        case "prazoLimite": return l.periodo.prazoLimite;
+        case "status": return l.status;
+        case "historico": return l.funcionario.historicoFerias.length;
+      }
+    };
+    return [...base].sort((a, b) => {
+      const va = valor(a);
+      const vb = valor(b);
+      if (typeof va === "number" && typeof vb === "number") return (va - vb) * mult;
+      return String(va).localeCompare(String(vb), "pt-BR") * mult;
+    });
+  }, [funcionarios, clients, ordenar]);
 
   return (
     <Card>
@@ -58,15 +93,15 @@ export function FeriasControl() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Funcionário</TableHead>
-              <TableHead>Admissão</TableHead>
-              <TableHead>Período aquisitivo</TableHead>
-              <TableHead>Prazo limite p/ gozo</TableHead>
-              <TableHead>Status</TableHead>
+              <OrdenarHead column="cliente" label="Cliente" active={ordenar?.column === "cliente"} direction={ordenar?.direction ?? "asc"} onClick={toggleOrdenar} />
+              <OrdenarHead column="funcionario" label="Funcionário" active={ordenar?.column === "funcionario"} direction={ordenar?.direction ?? "asc"} onClick={toggleOrdenar} />
+              <OrdenarHead column="admissao" label="Admissão" active={ordenar?.column === "admissao"} direction={ordenar?.direction ?? "asc"} onClick={toggleOrdenar} />
+              <OrdenarHead column="periodoAquisitivo" label="Período aquisitivo" active={ordenar?.column === "periodoAquisitivo"} direction={ordenar?.direction ?? "asc"} onClick={toggleOrdenar} />
+              <OrdenarHead column="prazoLimite" label="Prazo limite p/ gozo" active={ordenar?.column === "prazoLimite"} direction={ordenar?.direction ?? "asc"} onClick={toggleOrdenar} />
+              <OrdenarHead column="status" label="Status" active={ordenar?.column === "status"} direction={ordenar?.direction ?? "asc"} onClick={toggleOrdenar} />
               <TableHead>Férias programadas</TableHead>
               <TableHead className="w-16" />
-              <TableHead className="w-24">Histórico</TableHead>
+              <OrdenarHead column="historico" label="Histórico" active={ordenar?.column === "historico"} direction={ordenar?.direction ?? "asc"} onClick={toggleOrdenar} />
             </TableRow>
           </TableHeader>
           <TableBody>

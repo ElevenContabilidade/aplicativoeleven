@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, Plus, Search, Pencil, Trash2, AlertTriangle, List, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Info, CheckCheck, RotateCcw, Wand2, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+import { CalendarClock, Plus, Search, Pencil, Trash2, AlertTriangle, List, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Info, CheckCheck, RotateCcw, Wand2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { OrdenarHead } from "@/components/ui/ordenar-head";
 import { ObligationFormDialog } from "@/components/obligations/obligation-form-dialog";
 import { ObrigacoesAgenda } from "@/components/obligations/obrigacoes-agenda";
 import { ObrigacoesPorCliente } from "@/components/obligations/obrigacoes-por-cliente";
@@ -36,38 +37,6 @@ const MESES = [
   { value: "07", label: "Julho" }, { value: "08", label: "Agosto" }, { value: "09", label: "Setembro" },
   { value: "10", label: "Outubro" }, { value: "11", label: "Novembro" }, { value: "12", label: "Dezembro" },
 ];
-/** Cabeçalho de coluna clicável pra ordenar (asc -> desc -> sem ordenação),
- * com seta indicando a direção ativa — usado tanto na lista principal
- * quanto no detalhe de obrigação, cada um com seu próprio conjunto de
- * colunas (C é o tipo das colunas daquela tabela). */
-function OrdenarHead<C extends string>({
-  column,
-  label,
-  active,
-  direction,
-  onClick,
-}: {
-  column: C;
-  label: string;
-  active: boolean;
-  direction: "asc" | "desc";
-  onClick: (column: C) => void;
-}) {
-  const Icon = active ? (direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
-  return (
-    <TableHead>
-      <button
-        type="button"
-        onClick={() => onClick(column)}
-        className={cn("flex items-center gap-1 hover:text-wine-700", active && "text-wine-700")}
-      >
-        {label}
-        <Icon className={cn("size-3", !active && "text-sand-300")} />
-      </button>
-    </TableHead>
-  );
-}
-
 const SETOR_STYLE: Record<SetorRotina | "Manual", BadgeTone> = {
   Fiscal: "wine",
   Contábil: "info",
