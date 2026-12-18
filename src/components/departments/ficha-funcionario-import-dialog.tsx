@@ -63,13 +63,19 @@ export function FichaFuncionarioImportDialog({ open, onOpenChange }: { open: boo
   const addFuncionario = useAppStore((s) => s.addFuncionario);
   const updateFuncionario = useAppStore((s) => s.updateFuncionario);
   const confirmarPeriodoFerias = useAppStore((s) => s.confirmarPeriodoFerias);
+  const updateClientDados = useAppStore((s) => s.updateClientDados);
 
   const [rascunhos, setRascunhos] = useState<Rascunho[]>([]);
   const [lendo, setLendo] = useState(false);
   const [importando, setImportando] = useState(false);
   const [resultado, setResultado] = useState<{ sucesso: number; revisar: number } | null>(null);
 
-  const clientesComFuncionarios = clients.filter((c) => c.dados.possuiFuncionarios);
+  // Lista TODOS os clientes, não só quem já tem "Possui funcionários"
+  // marcado — importar a ficha de alguém é exatamente o motivo de marcar
+  // essa opção, então exigir que já estivesse marcada antes travava o
+  // cliente mais comum (o primeiro funcionário dele). O próprio import
+  // marca a opção sozinho (ver handleImportar).
+  const clientesOrdenados = [...clients].sort((a, b) => a.dados.razaoSocial.localeCompare(b.dados.razaoSocial, "pt-BR"));
 
   function reset() {
     setRascunhos([]);
@@ -130,6 +136,11 @@ export function FichaFuncionarioImportDialog({ open, onOpenChange }: { open: boo
       const existente = funcionarioExistente(r);
       const temFerias = !!r.feriasInicio && !!r.feriasFim;
       const bate = temFerias && periodoFichaBate(r);
+
+      const cliente = clients.find((c) => c.id === r.clienteId);
+      if (cliente && !cliente.dados.possuiFuncionarios) {
+        updateClientDados(cliente.id, { possuiFuncionarios: true });
+      }
 
       let funcionarioId: string;
       if (existente) {
@@ -249,7 +260,7 @@ export function FichaFuncionarioImportDialog({ open, onOpenChange }: { open: boo
                             <Select value={r.clienteId} onValueChange={(v) => updateRascunho(r.key, { clienteId: v })}>
                               <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Selecionar..." /></SelectTrigger>
                               <SelectContent>
-                                {clientesComFuncionarios.map((c) => (<SelectItem key={c.id} value={c.id}>{c.dados.razaoSocial}</SelectItem>))}
+                                {clientesOrdenados.map((c) => (<SelectItem key={c.id} value={c.id}>{c.dados.razaoSocial}</SelectItem>))}
                               </SelectContent>
                             </Select>
                           </TableCell>
