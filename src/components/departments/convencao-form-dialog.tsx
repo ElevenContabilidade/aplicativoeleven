@@ -1,17 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FileUp, Loader2, Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useAppStore } from "@/lib/store/app-store";
 import { uploadAnexoConvencao } from "@/lib/upload-anexo-convencao";
 import { extractPdfText } from "@/lib/pdf-text";
 import { extractConvencaoColetiva } from "@/lib/convencao-extract";
-import type { ConvencaoColetiva } from "@/lib/types";
+import type { ConvencaoClausula, ConvencaoColetiva } from "@/lib/types";
 import { formatBytes } from "@/lib/utils";
 
 type ExtractState = "idle" | "extracting" | "found" | "not-found" | "unsupported" | "error";
@@ -25,26 +26,44 @@ export function ConvencaoFormDialog({
   onOpenChange: (v: boolean) => void;
   convencao: ConvencaoColetiva | null;
 }) {
+  const clients = useAppStore((s) => s.clients);
   const addConvencaoColetiva = useAppStore((s) => s.addConvencaoColetiva);
   const updateConvencaoColetiva = useAppStore((s) => s.updateConvencaoColetiva);
 
+  const [apelido, setApelido] = useState(convencao?.apelido ?? "");
   const [sindicato, setSindicato] = useState(convencao?.sindicato ?? "");
   const [categoria, setCategoria] = useState(convencao?.categoria ?? "");
   const [numeroRegistroMte, setNumeroRegistroMte] = useState(convencao?.numeroRegistroMte ?? "");
   const [vigenciaInicio, setVigenciaInicio] = useState(convencao?.vigenciaInicio ?? "");
   const [vigenciaFim, setVigenciaFim] = useState(convencao?.vigenciaFim ?? "");
   const [pisoSalarial, setPisoSalarial] = useState(convencao?.pisoSalarial?.toString() ?? "");
+  const [reajusteSalarialPct, setReajusteSalarialPct] = useState(convencao?.reajusteSalarialPct?.toString() ?? "");
+  const [contribuicaoConfederativaPct, setContribuicaoConfederativaPct] = useState(convencao?.contribuicaoConfederativaPct?.toString() ?? "");
+  const [contribuicaoAssistencialPct, setContribuicaoAssistencialPct] = useState(convencao?.contribuicaoAssistencialPct?.toString() ?? "");
+  const [dataBase, setDataBase] = useState(convencao?.dataBase ?? "");
   const [abrangencia, setAbrangencia] = useState(convencao?.abrangencia ?? "");
+  const [clientesIds, setClientesIds] = useState<string[]>(convencao?.clientesIds ?? []);
   const [resumo, setResumo] = useState(convencao?.resumo ?? "");
+  const [clausulas, setClausulas] = useState<ConvencaoClausula[] | undefined>(convencao?.clausulas);
   const [file, setFile] = useState<File | null>(null);
   const [extractState, setExtractState] = useState<ExtractState>("idle");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
+  const clientesOrdenados = useMemo(
+    () => [...clients].sort((a, b) => a.dados.razaoSocial.localeCompare(b.dados.razaoSocial, "pt-BR")),
+    [clients]
+  );
+
   function reset() {
-    setSindicato(""); setCategoria(""); setNumeroRegistroMte("");
+    setApelido(""); setSindicato(""); setCategoria(""); setNumeroRegistroMte("");
     setVigenciaInicio(""); setVigenciaFim(""); setPisoSalarial("");
-    setAbrangencia(""); setResumo(""); setFile(null); setExtractState("idle"); setErro(null);
+    setReajusteSalarialPct(""); setContribuicaoConfederativaPct(""); setContribuicaoAssistencialPct(""); setDataBase("");
+    setAbrangencia(""); setClientesIds([]); setResumo(""); setClausulas(undefined); setFile(null); setExtractState("idle"); setErro(null);
+  }
+
+  function toggleCliente(clienteId: string) {
+    setClientesIds((atual) => (atual.includes(clienteId) ? atual.filter((id) => id !== clienteId) : [...atual, clienteId]));
   }
 
   async function handleFile(selected: File | null) {
@@ -67,7 +86,12 @@ export function ConvencaoFormDialog({
       if (dados.vigenciaInicio) setVigenciaInicio(dados.vigenciaInicio);
       if (dados.vigenciaFim) setVigenciaFim(dados.vigenciaFim);
       if (dados.pisoSalarial) setPisoSalarial(String(dados.pisoSalarial));
+      if (dados.reajusteSalarialPct) setReajusteSalarialPct(String(dados.reajusteSalarialPct));
+      if (dados.contribuicaoConfederativaPct) setContribuicaoConfederativaPct(String(dados.contribuicaoConfederativaPct));
+      if (dados.contribuicaoAssistencialPct) setContribuicaoAssistencialPct(String(dados.contribuicaoAssistencialPct));
+      if (dados.dataBase) setDataBase(dados.dataBase);
       if (dados.abrangencia) setAbrangencia(dados.abrangencia);
+      if (dados.clausulas.length > 0) setClausulas(dados.clausulas);
       const achouAlgo = !!(dados.sindicato || dados.vigenciaInicio || dados.pisoSalarial);
       setExtractState(achouAlgo ? "found" : "not-found");
     } catch {
@@ -93,14 +117,21 @@ export function ConvencaoFormDialog({
 
       const dados: ConvencaoColetiva = {
         id,
+        apelido: apelido.trim() || undefined,
         sindicato: sindicato.trim(),
         categoria: categoria.trim() || undefined,
         numeroRegistroMte: numeroRegistroMte.trim() || undefined,
         vigenciaInicio,
         vigenciaFim,
         pisoSalarial: pisoSalarial ? Number(pisoSalarial.replace(",", ".")) : undefined,
+        reajusteSalarialPct: reajusteSalarialPct ? Number(reajusteSalarialPct.replace(",", ".")) : undefined,
+        contribuicaoConfederativaPct: contribuicaoConfederativaPct ? Number(contribuicaoConfederativaPct.replace(",", ".")) : undefined,
+        contribuicaoAssistencialPct: contribuicaoAssistencialPct ? Number(contribuicaoAssistencialPct.replace(",", ".")) : undefined,
+        dataBase: dataBase.trim() || undefined,
         abrangencia: abrangencia.trim() || undefined,
+        clientesIds: clientesIds.length > 0 ? clientesIds : undefined,
         resumo: resumo.trim() || undefined,
+        clausulas,
         anexoNome,
         anexoUrl,
       };
@@ -158,6 +189,10 @@ export function ConvencaoFormDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
+              <Label className="mb-1 block">Nome curto (apelido)</Label>
+              <Input value={apelido} onChange={(e) => setApelido(e.target.value)} placeholder="Ex: Sindicato Borracharia SP" />
+            </div>
+            <div className="col-span-2">
               <Label className="mb-1 block">Sindicato *</Label>
               <Input value={sindicato} onChange={(e) => setSindicato(e.target.value)} placeholder="Ex: Sindicato dos Empregados Domésticos de..." required />
             </div>
@@ -177,17 +212,45 @@ export function ConvencaoFormDialog({
               <Label className="mb-1 block">Vigência fim *</Label>
               <Input type="date" value={vigenciaFim} onChange={(e) => setVigenciaFim(e.target.value)} required />
             </div>
-            <div className="col-span-2">
+            <div>
               <Label className="mb-1 block">Piso salarial (R$)</Label>
               <Input type="number" step="0.01" min="0" value={pisoSalarial} onChange={(e) => setPisoSalarial(e.target.value)} placeholder="0,00" />
+            </div>
+            <div>
+              <Label className="mb-1 block">Data-base</Label>
+              <Input value={dataBase} onChange={(e) => setDataBase(e.target.value)} placeholder="Ex: primeiro de junho" />
+            </div>
+            <div>
+              <Label className="mb-1 block">Reajuste salarial (%)</Label>
+              <Input type="number" step="0.01" min="0" value={reajusteSalarialPct} onChange={(e) => setReajusteSalarialPct(e.target.value)} placeholder="0,00" />
+            </div>
+            <div>
+              <Label className="mb-1 block">Contribuição confederativa (%)</Label>
+              <Input type="number" step="0.01" min="0" value={contribuicaoConfederativaPct} onChange={(e) => setContribuicaoConfederativaPct(e.target.value)} placeholder="0,00" />
+            </div>
+            <div className="col-span-2">
+              <Label className="mb-1 block">Contribuição assistencial dos empregados (%)</Label>
+              <Input type="number" step="0.01" min="0" value={contribuicaoAssistencialPct} onChange={(e) => setContribuicaoAssistencialPct(e.target.value)} placeholder="0,00" />
             </div>
             <div className="col-span-2">
               <Label className="mb-1 block">Abrangência</Label>
               <Input
                 value={abrangencia}
                 onChange={(e) => setAbrangencia(e.target.value)}
-                placeholder="Clientes ou categoria de empresas cobertos por essa convenção"
+                placeholder="Categoria/território cobertos por essa convenção"
               />
+            </div>
+            <div className="col-span-2">
+              <Label className="mb-1 block">Clientes vinculados</Label>
+              <div className="max-h-40 overflow-y-auto rounded-lg border border-sand-200 p-2">
+                {clientesOrdenados.length === 0 && <p className="p-2 text-xs text-sand-400">Nenhum cliente cadastrado ainda.</p>}
+                {clientesOrdenados.map((c) => (
+                  <label key={c.id} className="flex items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-sand-50">
+                    <Checkbox checked={clientesIds.includes(c.id)} onCheckedChange={() => toggleCliente(c.id)} />
+                    {c.dados.razaoSocial}
+                  </label>
+                ))}
+              </div>
             </div>
             <div className="col-span-2">
               <Label className="mb-1 block">Resumo — direitos, obrigações, benefícios</Label>

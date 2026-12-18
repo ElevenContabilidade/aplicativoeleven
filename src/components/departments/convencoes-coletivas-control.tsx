@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useAppStore } from "@/lib/store/app-store";
 import { ConvencaoFormDialog } from "@/components/departments/convencao-form-dialog";
+import { ConvencaoDetailDialog } from "@/components/departments/convencao-detail-dialog";
 import { statusConvencaoColetiva, type StatusConvencao } from "@/lib/convencoes-coletivas";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { ConvencaoColetiva } from "@/lib/types";
@@ -22,6 +23,7 @@ export function ConvencoesColetivasControl() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ConvencaoColetiva | null>(null);
+  const [detalhe, setDetalhe] = useState<ConvencaoColetiva | null>(null);
 
   const linhas = useMemo(
     () =>
@@ -69,9 +71,16 @@ export function ConvencoesColetivasControl() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-semibold text-sand-900">{c.sindicato}</h3>
+                      <button
+                        type="button"
+                        onClick={() => setDetalhe(c)}
+                        className="font-semibold text-sand-900 hover:text-wine-700 hover:underline"
+                      >
+                        {c.apelido || c.sindicato}
+                      </button>
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${STATUS_STYLE[status]}`}>{status}</span>
                     </div>
+                    {c.apelido && <p className="truncate text-[11px] text-sand-400">{c.sindicato}</p>}
                     <p className="mt-0.5 text-xs text-sand-500">
                       {c.categoria && `${c.categoria} · `}
                       Vigência {formatDate(c.vigenciaInicio)} – {formatDate(c.vigenciaFim)}
@@ -115,6 +124,7 @@ export function ConvencoesColetivasControl() {
         )}
       </CardContent>
       <ConvencaoFormDialog key={editing?.id ?? "nova"} open={formOpen} onOpenChange={setFormOpen} convencao={editing} />
+      <ConvencaoDetailDialog convencao={detalhe} onClose={() => setDetalhe(null)} />
     </Card>
   );
 }

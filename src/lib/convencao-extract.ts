@@ -1,3 +1,5 @@
+import type { ConvencaoClausula } from "@/lib/types";
+
 const MESES: Record<string, string> = {
   janeiro: "01", fevereiro: "02", março: "03", marco: "03", abril: "04",
   maio: "05", junho: "06", julho: "07", agosto: "08", setembro: "09",
@@ -51,6 +53,79 @@ function findPisoSalarial(text: string): number | undefined {
   return Number(match[1].replace(/\./g, "").replace(",", "."));
 }
 
+function findPercentualPerto(text: string, ancora: string, janela = 600): number | undefined {
+  const idx = text.search(new RegExp(ancora, "i"));
+  if (idx === -1) return undefined;
+  const slice = text.slice(idx, idx + janela);
+  const match = slice.match(/([\d]+(?:,\d+)?)\s*%/);
+  return match ? Number(match[1].replace(",", ".")) : undefined;
+}
+
+function findDataBase(text: string): string | undefined {
+  const match = text.match(/data-base\s*(?:da categoria\s*)?em\s*([^.,]+)/i);
+  return match?.[1].trim();
+}
+
+// ---------- Cláusulas (biblioteca de tópicos) ----------
+
+const LETRA = "A-Za-zÀ-ÿ";
+/** Onde o título da cláusula termina e o corpo (texto corrido) começa — bate
+ * tanto numa palavra "Maiúscula+minúscula" comum ("As empresas...") quanto
+ * numa palavra de uma letra só ("A presente...", "É vedada...") quanto num
+ * marcador de lista colado ("a)A partir de..."). */
+const CLAUSULA_STOP_LOOKAHEAD = `(?=[A-ZÀ-Ú][a-zà-ú]|(?<![${LETRA}])[A-ZÀ-Ú](?![${LETRA}])\\s[a-zà-ú]|[a-zà-ú]\\))`;
+const CLAUSULA_RE = new RegExp(
+  `CL[ÁA]USULA\\s+([A-ZÀ-ÚÇÃÕ]+(?:\\s+[A-ZÀ-ÚÇÃÕ]+)*)\\s*-\\s*([A-ZÀ-ÚÇÃÕ0-9()º\\/.,–\\-\\s]+?)\\s*${CLAUSULA_STOP_LOOKAHEAD}`,
+  "g"
+);
+
+function isMostlyUpper(s: string): boolean {
+  const letras = s.replace(/[^A-Za-zÀ-ÿ]/g, "");
+  if (letras.length < 2) return false;
+  const upper = letras.replace(/[^A-ZÀ-Ý]/g, "");
+  return upper.length === letras.length;
+}
+
+/** O cabeçalho da PRÓXIMA seção (ex: "ISONOMIA SALARIAL") vem colado no fim
+ * do corpo da cláusula anterior, sem nenhuma marcação própria — só dá pra
+ * separar olhando pro último ponto final: se o que vem depois dele é todo
+ * maiúsculo e curto, é um cabeçalho de seção, não parte do texto da cláusula. */
+function separarCabecalhoFinal(corpo: string): { corpo: string; header?: string } {
+  const idx = corpo.lastIndexOf(". ");
+  if (idx === -1) return { corpo };
+  const depois = corpo.slice(idx + 2).trim();
+  if (depois && isMostlyUpper(depois) && depois.length < 150 && depois.split(" ").length <= 15) {
+    return { corpo: corpo.slice(0, idx + 1).trim(), header: depois };
+  }
+  return { corpo };
+}
+
+/**
+ * Quebra o texto inteiro da convenção em cláusulas (número + título + corpo),
+ * agrupadas pelos cabeçalhos de seção do próprio documento (ex: "SALÁRIOS,
+ * REAJUSTES E PAGAMENTO", "CONTRIBUIÇÕES SINDICAIS") — é a "biblioteca por
+ * tópicos" que a Kauane pediu, pra nunca precisar abrir o PDF pra lembrar uma
+ * cláusula específica.
+ */
+export function extractClausulas(rawText: string): ConvencaoClausula[] {
+  const text = rawText.replace(/\s+/g, " ");
+  const matches = [...text.matchAll(CLAUSULA_RE)];
+  const clausulas: ConvencaoClausula[] = [];
+  let grupoAtual: string | undefined;
+  for (let i = 0; i < matches.length; i++) {
+    const m = matches[i];
+    const inicioCorpo = m.index! + m[0].length;
+    const fimCorpo = matches[i + 1]?.index ?? text.length;
+    let corpoBruto = text.slice(inicioCorpo, fimCorpo).trim();
+    const corte = corpoBruto.search(/\bPRESIDENTE\b|\bANEXOS?\b/);
+    if (corte !== -1) corpoBruto = corpoBruto.slice(0, corte).trim();
+    const { corpo, header } = separarCabecalhoFinal(corpoBruto);
+    clausulas.push({ grupo: grupoAtual, numero: `Cláusula ${m[1].trim()}`, titulo: m[2].trim(), texto: corpo });
+    if (header) grupoAtual = header;
+  }
+  return clausulas;
+}
+
 export interface ConvencaoExtraida {
   sindicato?: string;
   categoria?: string;
@@ -59,14 +134,20 @@ export interface ConvencaoExtraida {
   vigenciaFim?: string;
   pisoSalarial?: number;
   abrangencia?: string;
+  reajusteSalarialPct?: number;
+  contribuicaoConfederativaPct?: number;
+  contribuicaoAssistencialPct?: number;
+  dataBase?: string;
+  clausulas: ConvencaoClausula[];
 }
 
 /**
- * Best-effort: lê sindicato, categoria/abrangência, vigência e piso salarial
- * de uma Convenção Coletiva de Trabalho registrada no Mediador/MTE — formato
- * bem padronizado nesse tipo de documento (cláusulas numeradas sempre nessa
- * ordem: Vigência e Data-Base, Abrangência, Piso Salarial). Datas vêm por
- * extenso ("01º de junho de 2025"), diferente das fichas de funcionário.
+ * Best-effort: lê sindicato, categoria/abrangência, vigência, piso salarial e
+ * os principais percentuais (reajuste, contribuições) de uma Convenção
+ * Coletiva de Trabalho registrada no Mediador/MTE — formato bem padronizado
+ * nesse tipo de documento. Datas vêm por extenso ("01º de junho de 2025"),
+ * diferente das fichas de funcionário. Também devolve a biblioteca completa
+ * de cláusulas (extractClausulas), pra montar o resumo por tópicos.
  */
 export function extractConvencaoColetiva(rawText: string): ConvencaoExtraida {
   const text = rawText.replace(/\s+/g, " ");
@@ -80,5 +161,10 @@ export function extractConvencaoColetiva(rawText: string): ConvencaoExtraida {
     vigenciaFim: vigencia.fim,
     pisoSalarial: findPisoSalarial(text),
     abrangencia: abrangencia.abrangencia,
+    reajusteSalarialPct: findPercentualPerto(text, "reajuste salarial de"),
+    contribuicaoConfederativaPct: findPercentualPerto(text, "Contribuição Confederativa"),
+    contribuicaoAssistencialPct: findPercentualPerto(text, "Contribuição Assistencial dos Empregados"),
+    dataBase: findDataBase(text),
+    clausulas: extractClausulas(text),
   };
 }

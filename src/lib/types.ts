@@ -1662,18 +1662,47 @@ export interface Funcionario {
  */
 export interface ConvencaoColetiva {
   id: string;
+  /** Nome curto pra exibir em destaque (ex: "Sindicato Borracharia SP") —
+   * o sindicato (nome legal completo) continua guardado abaixo, só não é o
+   * mais prático de ler rapidamente numa lista. */
+  apelido?: string;
   sindicato: string;
   categoria?: string;
   numeroRegistroMte?: string;
   vigenciaInicio: string;
   vigenciaFim: string;
   pisoSalarial?: number;
+  /** % do reajuste salarial do período (cláusula de reajuste). */
+  reajusteSalarialPct?: number;
+  /** % da contribuição confederativa (descontada do empregado). */
+  contribuicaoConfederativaPct?: number;
+  /** % da contribuição assistencial dos empregados. */
+  contribuicaoAssistencialPct?: number;
+  /** Data-base da categoria, em texto livre (ex: "primeiro de junho"). */
+  dataBase?: string;
   /** Clientes ou categoria de empresas abrangidos por essa convenção —
    * texto livre (ex: "Comércio varejista — CE", ou nomes específicos). */
   abrangencia?: string;
+  /** Clientes cadastrados que pertencem a esse sindicato/categoria. */
+  clientesIds?: string[];
   /** Resumo dos principais direitos/obrigações/benefícios — anotado à mão,
    * pra consulta rápida sem precisar abrir o PDF. */
   resumo?: string;
+  /** Biblioteca de cláusulas lida automaticamente do PDF (número, título,
+   * texto, agrupadas pelos cabeçalhos de seção do próprio documento) — o
+   * "resumo por tópicos" completo, sem precisar abrir o PDF pra achar uma
+   * cláusula específica (ex: contribuições, adicionais, estabilidades). */
+  clausulas?: ConvencaoClausula[];
   anexoNome?: string;
   anexoUrl?: string;
+}
+
+export interface ConvencaoClausula {
+  /** Grupo/tópico macro onde essa cláusula está (ex: "CONTRIBUIÇÕES SINDICAIS"). */
+  grupo?: string;
+  /** "Cláusula Sexagésima Quinta" */
+  numero: string;
+  /** "DA CONTRIBUIÇÃO CONFEDERATIVA DO EMPREGADO" */
+  titulo: string;
+  texto: string;
 }
