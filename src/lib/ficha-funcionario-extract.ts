@@ -54,7 +54,7 @@ export interface FichaFuncionario {
   feriasFim?: string;
 }
 
-function parseBloco(blocoText: string): FichaFuncionario {
+function parseBlocoFortes(blocoText: string): FichaFuncionario {
   const periodoAquisitivo = findPeriodo(blocoText, "Período Aquisitivo:");
   const gozo = findPeriodo(blocoText, "Período de Gozo:");
   return {
@@ -68,20 +68,66 @@ function parseBloco(blocoText: string): FichaFuncionario {
   };
 }
 
+/** Pega um trecho de `text` começando em `label` (ou undefined se não achar),
+ * limitado a `window` caracteres — mesma técnica de pgdas-extract.ts. */
+function sliceAfter(text: string, label: string, window: number): string | undefined {
+  const idx = text.indexOf(label);
+  if (idx === -1) return undefined;
+  return text.slice(idx, idx + window);
+}
+
 /**
- * Lê um ou mais "Registro de Empregado" do texto de um PDF (cada ficha vira
- * um item) — formato padrão de ficha de funcionário (dados contratuais +
- * férias), uma por página normalmente, mas também aceita várias fichas
- * coladas num único PDF. Só traz admissão e férias (Período de Gozo): a
- * ficha não tem 13º nem rescisão, e o campo "Desligamento" da ficha vem em
- * ordem trocada demais pra extrair com segurança — fica de fora até
- * aparecer um documento de rescisão de verdade pra basear o parser nele.
+ * Relatório "Dados Cadastrais e Contratuais do Trabalhador" do próprio
+ * eSocial (bem diferente do "Registro de Empregado" de software de folha):
+ * ordem de leitura normal (rótulo antes do valor), mas duas seções —
+ * "EMPREGADOR:" e "EMPREGADO:" — repetem os mesmos rótulos ("Nome:",
+ * "CPF:"), então cada campo precisa ser lido dentro da fatia certa pra não
+ * pegar o nome/documento errado. Empregador pode ser pessoa física (CPF,
+ * caso comum de patrão doméstico) ou jurídica (CNPJ) — aceita os dois. Só
+ * traz cadastro + admissão: esse relatório não tem férias, 13º nem
+ * rescisão.
+ */
+function parseEsocial(text: string): FichaFuncionario {
+  const empregadorSlice = sliceAfter(text, "EMPREGADOR:", 150);
+  const documento = empregadorSlice?.match(/CPF:\s*(\d{11})|CNPJ:\s*(\d{14})/);
+  const empregadoSlice = sliceAfter(text, "EMPREGADO:", 150);
+  const nome = empregadoSlice?.match(/Nome:\s*(.+?)\s*CPF:/)?.[1].trim();
+  const admissaoMatch = text.match(new RegExp(`Data da Admiss[ãa]o:\\s*${DATE_RE.source}`));
+  return {
+    cnpj: documento ? (documento[1] ?? documento[2]) : undefined,
+    nome,
+    admissao: admissaoMatch ? toIso(admissaoMatch) : undefined,
+  };
+}
+
+/**
+ * Lê uma ou mais fichas de funcionário do texto de um PDF — reconhece dois
+ * formatos diferentes (cada um com sua própria lógica de leitura, por causa
+ * da ordem diferente que cada um usa) e devolve tudo no mesmo formato:
+ *
+ * - "Registro de Empregado" (software de folha, ex: Fortes) — traz
+ *   admissão e férias (Período de Gozo); várias fichas podem vir coladas
+ *   num único PDF, uma por página.
+ * - "Dados Cadastrais e Contratuais do Trabalhador" (relatório do próprio
+ *   eSocial) — só traz cadastro + admissão (sem férias/13º/rescisão); o
+ *   PDF inteiro é SEMPRE um único trabalhador, mesmo com várias páginas.
+ *
+ * Nenhum dos dois traz 13º ou rescisão: o campo "Desligamento" do Registro
+ * de Empregado vem em ordem trocada demais pra extrair com segurança, e o
+ * relatório do eSocial não tem nada sobre isso — ficam de fora até aparecer
+ * um documento de rescisão de verdade pra basear o parser nele.
  */
 export function extractFichasFuncionario(rawText: string): FichaFuncionario[] {
   const text = rawText.replace(/\s+/g, " ");
+
+  if (text.includes("Dados Cadastrais e Contratuais do") && text.includes("EMPREGADOR:")) {
+    const ficha = parseEsocial(text);
+    return ficha.nome ? [ficha] : [];
+  }
+
   const blocos = text
     .split(/(?=REGISTRO DE EMPREGADO)/i)
     .map((b) => b.trim())
     .filter(Boolean);
-  return blocos.map(parseBloco).filter((f) => !!f.nome);
+  return blocos.map(parseBlocoFortes).filter((f) => !!f.nome);
 }
