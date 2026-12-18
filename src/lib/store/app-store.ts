@@ -311,6 +311,8 @@ interface AppState {
   deleteConteudoPost: (id: string) => void;
   confirmarPeriodoFerias: (funcionarioId: string) => void;
   desfazerUltimoPeriodoFerias: (funcionarioId: string) => void;
+  adicionarHistoricoFeriasAntigo: (funcionarioId: string) => void;
+  editarHistoricoFeriasEntry: (funcionarioId: string, posicao: number, patch: Partial<FeriasRegistro>) => void;
   updateDecimo13: (funcionarioId: string, ano: string, patch: Partial<{ primeiraParcelaPaga: boolean; segundaParcelaPaga: boolean }>) => void;
   iniciarRescisao: (funcionarioId: string, dataDesligamento: string, motivo?: string) => void;
   toggleRescisaoItem: (funcionarioId: string, itemId: string) => void;
@@ -1204,6 +1206,50 @@ export const useAppStore = create<AppState>()(
               feriasProgramadasInicio: ultimo.feriasInicio,
               feriasProgramadasFim: ultimo.feriasFim,
             };
+          }),
+        }));
+        const funcionario = useAppStore.getState().funcionarios.find((f) => f.id === funcionarioId);
+        if (funcionario) pushFinanceiro("funcionarios", funcionarioId, funcionario.clienteId, funcionario);
+      },
+      /** Insere um período aquisitivo mais antigo no INÍCIO do histórico —
+       * usado quando se descobre (ex: comparando com o eSocial) que faltam
+       * períodos de anos anteriores que nunca foram lançados no sistema
+       * (bem comum em quem só passou a registrar férias regularmente depois
+       * de alguns anos). Como cada período aquisitivo depende de quantos
+       * vieram antes dele (ver periodoAtivo em lib/ferias.ts), inserir um no
+       * início recalcula o período aquisitivo (não o gozo, que já foi
+       * registrado de verdade) de TODOS os que já existiam, pra continuarem
+       * corretos. O novo período nasce sem data de gozo — preencha pelo
+       * campo editável do histórico (ou deixe em branco se a férias
+       * daquele período nunca foi tirada). */
+      adicionarHistoricoFeriasAntigo: (funcionarioId) => {
+        set((s) => ({
+          funcionarios: s.funcionarios.map((f) => {
+            if (f.id !== funcionarioId) return f;
+            const comNovo: FeriasRegistro[] = [
+              { indice: 0, periodoInicio: "", periodoFim: "", feriasInicio: "", feriasFim: "" },
+              ...f.historicoFerias,
+            ];
+            const historicoFerias = comNovo.map((r, i) => {
+              const { periodoInicio, periodoFim } = periodoAtivo({ dataAdmissao: f.dataAdmissao, historicoFerias: new Array(i) });
+              return { ...r, indice: i, periodoInicio, periodoFim };
+            });
+            return { ...f, historicoFerias };
+          }),
+        }));
+        const funcionario = useAppStore.getState().funcionarios.find((f) => f.id === funcionarioId);
+        if (funcionario) pushFinanceiro("funcionarios", funcionarioId, funcionario.clienteId, funcionario);
+      },
+      /** Edita um registro específico do histórico de férias (pela posição
+       * no array) — usado pra corrigir/preencher a data de gozo de um
+       * período inserido com adicionarHistoricoFeriasAntigo, ou pra ajustar
+       * um registro já existente que foi lançado errado. */
+      editarHistoricoFeriasEntry: (funcionarioId, posicao, patch) => {
+        set((s) => ({
+          funcionarios: s.funcionarios.map((f) => {
+            if (f.id !== funcionarioId) return f;
+            const historicoFerias = f.historicoFerias.map((r, i) => (i === posicao ? { ...r, ...patch } : r));
+            return { ...f, historicoFerias };
           }),
         }));
         const funcionario = useAppStore.getState().funcionarios.find((f) => f.id === funcionarioId);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { Plus, Check, CalendarClock, UploadCloud, ChevronDown, Undo2 } from "lucide-react";
+import { Plus, Check, CalendarClock, UploadCloud, ChevronDown, Undo2, History } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,8 @@ export function FeriasControl() {
   const updateFuncionario = useAppStore((s) => s.updateFuncionario);
   const confirmarPeriodoFerias = useAppStore((s) => s.confirmarPeriodoFerias);
   const desfazerUltimoPeriodoFerias = useAppStore((s) => s.desfazerUltimoPeriodoFerias);
+  const adicionarHistoricoFeriasAntigo = useAppStore((s) => s.adicionarHistoricoFeriasAntigo);
+  const editarHistoricoFeriasEntry = useAppStore((s) => s.editarHistoricoFeriasEntry);
 
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -126,19 +128,43 @@ export function FeriasControl() {
                   <TableRow>
                     <TableCell colSpan={9} className="bg-sand-50/60 p-0">
                       <div className="p-3">
-                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-sand-500">
-                          Histórico de férias já confirmadas
-                        </p>
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-sand-500">
+                            Histórico de férias já confirmadas
+                          </p>
+                          <button
+                            type="button"
+                            title="Insere um período aquisitivo mais antigo no início do histórico (ex: ciclos de anos anteriores que nunca foram lançados) — recalcula o período aquisitivo de todo mundo, sem mexer nas datas de gozo já registradas"
+                            onClick={() => adicionarHistoricoFeriasAntigo(f.id)}
+                            className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-wine-700 hover:bg-wine-50"
+                          >
+                            <History className="size-3.5" /> Adicionar período mais antigo
+                          </button>
+                        </div>
                         {f.historicoFerias.length === 0 ? (
                           <p className="text-xs text-sand-400">Nenhuma confirmada ainda — o período aquisitivo acima é o primeiro, em aberto.</p>
                         ) : (
                           <div className="space-y-1.5">
                             {f.historicoFerias.map((r, i) => (
-                              <div key={r.indice} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sand-200 bg-white px-3 py-1.5 text-xs">
+                              <div key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sand-200 bg-white px-3 py-1.5 text-xs">
                                 <span className="text-sand-600">
                                   Período aquisitivo {formatDate(r.periodoInicio)} – {formatDate(r.periodoFim)}
                                 </span>
-                                <span className="font-medium text-sand-800">Gozo: {formatDate(r.feriasInicio)} – {formatDate(r.feriasFim)}</span>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-medium text-sand-800">Gozo:</span>
+                                  <Input
+                                    type="date"
+                                    value={r.feriasInicio}
+                                    onChange={(e) => editarHistoricoFeriasEntry(f.id, i, { feriasInicio: e.target.value })}
+                                    className="h-7 w-32 text-xs"
+                                  />
+                                  <Input
+                                    type="date"
+                                    value={r.feriasFim}
+                                    onChange={(e) => editarHistoricoFeriasEntry(f.id, i, { feriasFim: e.target.value })}
+                                    className="h-7 w-32 text-xs"
+                                  />
+                                </div>
                                 {i === f.historicoFerias.length - 1 && (
                                   <button
                                     type="button"
