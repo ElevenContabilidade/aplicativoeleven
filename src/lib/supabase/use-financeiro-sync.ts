@@ -35,6 +35,7 @@ import type {
   DadosEscritorio,
   ContratoAssinatura,
   Funcionario,
+  ConvencaoColetiva,
   AuditLogEntry,
   CrcRegistroInfo,
   CrcUfComunicada,
@@ -96,6 +97,7 @@ export function useSupabaseFinanceiroSync(active: boolean) {
   const setMetaMensalClientesFromSupabase = useAppStore((s) => s.setMetaMensalClientesFromSupabase);
   const setContratosAssinaturaFromSupabase = useAppStore((s) => s.setContratosAssinaturaFromSupabase);
   const setFuncionariosFromSupabase = useAppStore((s) => s.setFuncionariosFromSupabase);
+  const setConvencoesColetivasFromSupabase = useAppStore((s) => s.setConvencoesColetivasFromSupabase);
   const setAuditLogFromSupabase = useAppStore((s) => s.setAuditLogFromSupabase);
   const setCrcRegistroPessoalFromSupabase = useAppStore((s) => s.setCrcRegistroPessoalFromSupabase);
   const setCrcRegistroEmpresaFromSupabase = useAppStore((s) => s.setCrcRegistroEmpresaFromSupabase);
@@ -179,6 +181,7 @@ export function useSupabaseFinanceiroSync(active: boolean) {
       setSenhasPortaisFromSupabase(porTipo<SenhaPortalEscritorio>("senhasPortais"));
       setContratosAssinaturaFromSupabase(porTipo<ContratoAssinatura>("contratosAssinatura"));
       setFuncionariosFromSupabase(porTipo<Funcionario>("funcionarios"));
+      setConvencoesColetivasFromSupabase(porTipo<ConvencaoColetiva>("convencoesColetivas"));
       setAuditLogFromSupabase(porTipo<AuditLogEntry>("auditLog"));
       setCrcUfsFromSupabase(porTipo<CrcUfComunicada>("crcUfs"));
       setCrcAnuidadesFromSupabase(porTipo<CrcAnuidade>("crcAnuidades"));
@@ -270,6 +273,7 @@ export function useSupabaseFinanceiroSync(active: boolean) {
     setMetaMensalClientesFromSupabase,
     setContratosAssinaturaFromSupabase,
     setFuncionariosFromSupabase,
+    setConvencoesColetivasFromSupabase,
     setAuditLogFromSupabase,
     setCrcRegistroPessoalFromSupabase,
     setCrcRegistroEmpresaFromSupabase,

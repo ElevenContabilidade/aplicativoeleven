@@ -184,6 +184,19 @@ export async function ensureProcessoSocietarioFolder(processoId: string, nome: s
   return existente ?? criarPasta(nomePasta, societarioRootId);
 }
 
+const CONVENCOES_FOLDER_NAME = "Departamento Pessoal — Convenções Coletivas";
+
+/** Acha (ou cria) a pasta de uma convenção coletiva — não é por cliente (o
+ * mesmo sindicato cobre vários clientes), então fica numa subpasta própria
+ * da raiz, igual leads e processos societários avulsos. */
+export async function ensureConvencaoColetivaFolder(convencaoId: string, sindicato: string): Promise<string> {
+  const rootId = await getRootFolderId();
+  const convencoesRootId = (await encontrarPasta(CONVENCOES_FOLDER_NAME, rootId)) ?? (await criarPasta(CONVENCOES_FOLDER_NAME, rootId));
+  const nomePasta = `${sindicato} (${convencaoId})`;
+  const existente = await encontrarPasta(nomePasta, convencoesRootId);
+  return existente ?? criarPasta(nomePasta, convencoesRootId);
+}
+
 /** Acha (ou cria) a pasta do cliente e, dentro dela, a subpasta certa pra
  * essa categoria de documento (Licenças, Setor Fiscal, Docs Sócio etc.) —
  * a mesma organização que já era feita manualmente no Drive. */

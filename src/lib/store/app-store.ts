@@ -172,6 +172,7 @@ import type {
   PagamentoSistemaMensal,
   ContratoAssinatura,
   Funcionario,
+  ConvencaoColetiva,
   CrcRegistroInfo,
   CrcTipoRegistro,
   CrcUfComunicada,
@@ -198,6 +199,7 @@ interface AppState {
   pagamentosSistemas: PagamentoSistemaMensal[];
   contratosAssinatura: ContratoAssinatura[];
   funcionarios: Funcionario[];
+  convencoesColetivas: ConvencaoColetiva[];
   crcRegistroPessoal: CrcRegistroInfo;
   crcRegistroEmpresa: CrcRegistroInfo;
   crcUfs: CrcUfComunicada[];
@@ -288,6 +290,9 @@ interface AppState {
   addFuncionario: (funcionario: Funcionario) => void;
   updateFuncionario: (id: string, patch: Partial<Funcionario>) => void;
   deleteFuncionario: (id: string) => void;
+  addConvencaoColetiva: (convencao: ConvencaoColetiva) => void;
+  updateConvencaoColetiva: (id: string, patch: Partial<ConvencaoColetiva>) => void;
+  deleteConvencaoColetiva: (id: string) => void;
   updateCrcRegistro: (tipo: CrcTipoRegistro, patch: Partial<CrcRegistroInfo>) => void;
   addCrcUf: (uf: CrcUfComunicada) => void;
   updateCrcUf: (id: string, patch: Partial<CrcUfComunicada>) => void;
@@ -461,6 +466,7 @@ interface AppState {
   setMetaMensalClientesFromSupabase: (valor: number) => void;
   setContratosAssinaturaFromSupabase: (contratos: ContratoAssinatura[]) => void;
   setFuncionariosFromSupabase: (funcionarios: Funcionario[]) => void;
+  setConvencoesColetivasFromSupabase: (convencoesColetivas: ConvencaoColetiva[]) => void;
   setCrcRegistroPessoalFromSupabase: (registro: CrcRegistroInfo) => void;
   setCrcRegistroEmpresaFromSupabase: (registro: CrcRegistroInfo) => void;
   setCrcUfsFromSupabase: (ufs: CrcUfComunicada[]) => void;
@@ -607,6 +613,7 @@ const initial = {
   pagamentosSistemas: [],
   contratosAssinatura: [],
   funcionarios: [],
+  convencoesColetivas: [],
   crcRegistroPessoal: {} as CrcRegistroInfo,
   crcRegistroEmpresa: {} as CrcRegistroInfo,
   crcUfs: [] as CrcUfComunicada[],
@@ -1062,6 +1069,19 @@ export const useAppStore = create<AppState>()(
         set((s) => ({ funcionarios: s.funcionarios.filter((f) => f.id !== id) }));
         deleteFinanceiro("funcionarios", id);
         if (funcionario) logAuditoria("Funcionário excluído", "Departamento Pessoal", funcionario.nome);
+      },
+      addConvencaoColetiva: (convencao) => {
+        set((s) => ({ convencoesColetivas: [convencao, ...s.convencoesColetivas] }));
+        pushFinanceiro("convencoesColetivas", convencao.id, null, convencao);
+      },
+      updateConvencaoColetiva: (id, patch) => {
+        set((s) => ({ convencoesColetivas: s.convencoesColetivas.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
+        const convencao = useAppStore.getState().convencoesColetivas.find((c) => c.id === id);
+        if (convencao) pushFinanceiro("convencoesColetivas", id, null, convencao);
+      },
+      deleteConvencaoColetiva: (id) => {
+        set((s) => ({ convencoesColetivas: s.convencoesColetivas.filter((c) => c.id !== id) }));
+        deleteFinanceiro("convencoesColetivas", id);
       },
       updateCrcRegistro: (tipo, patch) => {
         if (tipo === "pessoal") {
@@ -1603,6 +1623,7 @@ export const useAppStore = create<AppState>()(
       setMetaMensalClientesFromSupabase: (metaMensalClientes) => set({ metaMensalClientes }),
       setContratosAssinaturaFromSupabase: (contratosAssinatura) => set({ contratosAssinatura }),
       setFuncionariosFromSupabase: (funcionarios) => set({ funcionarios }),
+      setConvencoesColetivasFromSupabase: (convencoesColetivas) => set({ convencoesColetivas }),
       setCrcRegistroPessoalFromSupabase: (crcRegistroPessoal) => set({ crcRegistroPessoal }),
       setCrcRegistroEmpresaFromSupabase: (crcRegistroEmpresa) => set({ crcRegistroEmpresa }),
       setCrcUfsFromSupabase: (crcUfs) => set({ crcUfs }),

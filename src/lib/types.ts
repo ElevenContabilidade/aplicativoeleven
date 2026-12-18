@@ -1649,3 +1649,31 @@ export interface Funcionario {
   decimosTerceiros: Decimo13Registro[];
   rescisao?: Rescisao;
 }
+
+// ---------- Convenções coletivas ----------
+
+/**
+ * Convenção/acordo coletivo de um sindicato — não é por cliente (vários
+ * clientes podem cair na mesma categoria/sindicato), fica como uma
+ * biblioteca única em Departamento Pessoal. Guarda tanto o anexo (PDF da
+ * convenção, salvo no Drive do escritório) quanto um resumo direto na tela
+ * dos pontos que mais importam no dia a dia (piso salarial, principais
+ * direitos/obrigações), pra não precisar abrir o PDF toda vez.
+ */
+export interface ConvencaoColetiva {
+  id: string;
+  sindicato: string;
+  categoria?: string;
+  numeroRegistroMte?: string;
+  vigenciaInicio: string;
+  vigenciaFim: string;
+  pisoSalarial?: number;
+  /** Clientes ou categoria de empresas abrangidos por essa convenção —
+   * texto livre (ex: "Comércio varejista — CE", ou nomes específicos). */
+  abrangencia?: string;
+  /** Resumo dos principais direitos/obrigações/benefícios — anotado à mão,
+   * pra consulta rápida sem precisar abrir o PDF. */
+  resumo?: string;
+  anexoNome?: string;
+  anexoUrl?: string;
+}
