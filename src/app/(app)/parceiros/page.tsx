@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Repeat, CircleDollarSign, Wallet, Search, Plus, Trash2, SplitSquareHorizontal, Wand2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -492,7 +493,11 @@ export default function ParceirosPage() {
                 </TableRow>
                 {g.linhas.map((l) => (
                   <TableRow key={`${l.cliente.id}-${l.competencia}`}>
-                    <TableCell className="font-medium">{l.cliente.dados.razaoSocial}</TableCell>
+                    <TableCell className="font-medium">
+                      <Link href={`/clientes/${l.cliente.id}`} className="hover:text-wine-700 hover:underline">
+                        {l.cliente.dados.razaoSocial}
+                      </Link>
+                    </TableCell>
                     {mes === "anual" && (
                       <TableCell className="text-sand-500">{inicioContratoLabel(l.competencia)}</TableCell>
                     )}

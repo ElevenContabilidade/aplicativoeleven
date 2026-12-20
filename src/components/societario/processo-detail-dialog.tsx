@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Trash2, UserPlus, FileUp, Paperclip } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -132,7 +133,16 @@ export function ProcessoDetailDialog({ processo, onClose }: { processo: Processo
           <DialogTitle>{processo.tipoServico}</DialogTitle>
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-xs text-sand-500">
-              {client ? `${client.dados.razaoSocial} • ${client.dados.cnpj || "sem CNPJ"}` : nomeDoProcessoSocietario(processo, clients)}
+              {client ? (
+                <>
+                  <Link href={`/clientes/${client.id}`} className="font-medium text-sand-700 hover:text-wine-700 hover:underline">
+                    {client.dados.razaoSocial}
+                  </Link>{" "}
+                  • {client.dados.cnpj || "sem CNPJ"}
+                </>
+              ) : (
+                nomeDoProcessoSocietario(processo, clients)
+              )}
             </p>
             {!client && (
               <Button type="button" size="sm" variant="outline" onClick={virarCliente} className="h-6 gap-1 px-2 text-[11px]">
