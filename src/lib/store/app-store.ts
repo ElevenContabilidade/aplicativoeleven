@@ -80,28 +80,51 @@ function avisarErroPersistencia(mensagem: string) {
     alert(`${mensagem}\n\nEssa alteração pode não ter sido salva — se ela sumir depois de atualizar a página, tente de novo ou avise o suporte com essa mensagem.`);
   }
 }
+/** Quantas gravações no Supabase ainda não terminaram — enquanto esse
+ * número for maior que zero, a sincronização em tempo real (use-financeiro-
+ * sync.ts) espera antes de recarregar a tabela inteira, pra não "pisar" por
+ * cima de uma edição local que ainda não chegou no banco (ver
+ * `temGravacoesFinanceirasPendentes`). Preencher um campo e ver o valor
+ * voltar sozinho, precisando digitar de novo, era exatamente essa corrida:
+ * a recarga chegava com o estado de ANTES da gravação em andamento. */
+let gravacoesFinanceirasPendentes = 0;
+export function temGravacoesFinanceirasPendentes(): boolean {
+  return gravacoesFinanceirasPendentes > 0;
+}
 function pushFinanceiro(tipo: string, id: string, clienteId: string | null, data: unknown) {
+  gravacoesFinanceirasPendentes++;
   void createClient()
     .from("dados_financeiros")
     .upsert({ tipo, id, cliente_id: clienteId, data }, { onConflict: "tipo,id" })
-    .then(({ error }) => error && avisarErroPersistencia(`Erro ao salvar dado financeiro (${tipo}): ${error.message}`));
+    .then(({ error }) => {
+      gravacoesFinanceirasPendentes--;
+      if (error) avisarErroPersistencia(`Erro ao salvar dado financeiro (${tipo}): ${error.message}`);
+    });
 }
 function deleteFinanceiro(tipo: string, id: string) {
+  gravacoesFinanceirasPendentes++;
   void createClient()
     .from("dados_financeiros")
     .delete()
     .eq("tipo", tipo)
     .eq("id", id)
-    .then(({ error }) => error && avisarErroPersistencia(`Erro ao excluir dado financeiro (${tipo}): ${error.message}`));
+    .then(({ error }) => {
+      gravacoesFinanceirasPendentes--;
+      if (error) avisarErroPersistencia(`Erro ao excluir dado financeiro (${tipo}): ${error.message}`);
+    });
 }
 /** Some com a linha do cliente e com tudo que referencia esse cliente
  * (boletos, notas fiscais mensais, recebimentos de parceiro). */
 function deleteFinanceiroPorCliente(clienteId: string) {
+  gravacoesFinanceirasPendentes++;
   void createClient()
     .from("dados_financeiros")
     .delete()
     .eq("cliente_id", clienteId)
-    .then(({ error }) => error && avisarErroPersistencia(`Erro ao excluir dados financeiros do cliente: ${error.message}`));
+    .then(({ error }) => {
+      gravacoesFinanceirasPendentes--;
+      if (error) avisarErroPersistencia(`Erro ao excluir dados financeiros do cliente: ${error.message}`);
+    });
 }
 /** Reflete no Supabase a mudança que uma action de cliente acabou de fazer
  * localmente — chamada depois do `set()`, lendo o cliente já atualizado

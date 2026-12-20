@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { useAppStore } from "@/lib/store/app-store";
+import { useAppStore, temGravacoesFinanceirasPendentes } from "@/lib/store/app-store";
 import type {
   Client,
   Recebimento,
@@ -211,17 +211,26 @@ export function useSupabaseFinanceiroSync(active: boolean) {
 
     void loadAll();
 
-    // Marcar várias caixinhas rapidamente (ex: checklist de onboarding)
-    // dispara uma gravação por clique, e cada gravação dispara esse evento —
-    // recarregar a tabela inteira (que já passa de 1000 linhas, então leva um
-    // tempinho) a cada clique deixava recargas se sobrepondo: uma recarga que
-    // começou antes do clique mais recente terminar de salvar podia
-    // "pisar" por cima dele com um estado mais antigo, parecendo que outra
-    // caixinha desmarcou sozinha. Espera uma pausa nos eventos antes de
-    // recarregar, pra pegar sempre o estado final de verdade.
+    // Marcar várias caixinhas ou preencher vários campos rapidamente (ex:
+    // checklist de onboarding, a tabela de Parceiros) dispara uma gravação
+    // por clique/campo, e cada gravação dispara esse evento — recarregar a
+    // tabela inteira (que já passa de 1000 linhas, então leva um tempinho) a
+    // cada clique deixava recargas se sobrepondo: uma recarga que começou
+    // antes do clique mais recente terminar de salvar podia "pisar" por
+    // cima dele com um estado mais antigo, fazendo o campo voltar pro valor
+    // anterior e obrigando a preencher de novo. Espera uma pausa nos eventos
+    // E que não sobre nenhuma gravação local em andamento antes de
+    // recarregar, pra nunca pisar numa edição que ainda não chegou no banco.
     function scheduleReload() {
       if (reloadTimer) clearTimeout(reloadTimer);
-      reloadTimer = setTimeout(() => void loadAll(), 600);
+      reloadTimer = setTimeout(reloadQuandoLivre, 600);
+    }
+    function reloadQuandoLivre() {
+      if (temGravacoesFinanceirasPendentes()) {
+        reloadTimer = setTimeout(reloadQuandoLivre, 300);
+        return;
+      }
+      void loadAll();
     }
 
     const channel = supabase
