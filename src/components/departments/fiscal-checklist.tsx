@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { maskCpf } from "@/lib/cnpj";
 import { competenciaAtual } from "@/lib/obrigacoes-departamentos";
 import { Button } from "@/components/ui/button";
-import { ArrowDown, ArrowUp, ArrowUpDown, Ban, Check, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Ban, Check, CheckCheck, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
 
 const WINE = "#5C1420";
 
@@ -409,6 +409,9 @@ export function FiscalChecklist() {
                               statusFor={statusFor}
                               setChecklist={setChecklistFiscal}
                               pct={pctFor(c, competencia)}
+                              onMarcarTudoOk={() => {
+                                for (const rotina of rotinasFiscaisAnuais(c)) setChecklistFiscal(c.id, competencia, rotina, "OK");
+                              }}
                             />
                           ))}
                         </tbody>
@@ -504,6 +507,9 @@ export function FiscalChecklist() {
                       isDispensadoPermanente={(rotina) => dispensasSet.has(`${c.id}|${rotina}`)}
                       onToggleDispensaPermanente={(rotina) => toggleDispensaPermanente(c.id, rotina)}
                       onMarcarDispensada={(rotina) => garantirDispensaPermanente(c.id, rotina)}
+                      onMarcarTudoOk={() => {
+                        for (const rotina of rotinasFiscaisMensaisFor(c)) setChecklistFiscal(c.id, competencia, rotina, "OK");
+                      }}
                       mostrarPrefeitura={mostrarPrefeitura}
                       senhaRevelada={senhasReveladas.has(c.id)}
                       onToggleSenha={() => toggleSenhaRevelada(c.id)}
@@ -547,6 +553,7 @@ function ClientRow({
   isDispensadoPermanente,
   onToggleDispensaPermanente,
   onMarcarDispensada,
+  onMarcarTudoOk,
   mostrarPrefeitura,
   senhaRevelada,
   onToggleSenha,
@@ -564,6 +571,7 @@ function ClientRow({
   isDispensadoPermanente?: (rotina: string) => boolean;
   onToggleDispensaPermanente?: (rotina: string) => void;
   onMarcarDispensada?: (rotina: string) => void;
+  onMarcarTudoOk?: () => void;
   mostrarPrefeitura?: boolean;
   senhaRevelada?: boolean;
   onToggleSenha?: () => void;
@@ -575,9 +583,21 @@ function ClientRow({
   return (
     <tr className="bg-white odd:bg-sand-50">
       <td className="sticky left-0 z-10 whitespace-nowrap border-b border-sand-200 bg-inherit px-3 py-2 font-medium text-sand-800">
-        <Link href={`/clientes/${c.id}`} className="hover:text-wine-700 hover:underline">
-          {c.dados.razaoSocial}
-        </Link>
+        <div className="flex items-center gap-1.5">
+          <Link href={`/clientes/${c.id}`} className="hover:text-wine-700 hover:underline">
+            {c.dados.razaoSocial}
+          </Link>
+          {onMarcarTudoOk && (
+            <button
+              type="button"
+              onClick={onMarcarTudoOk}
+              title={`Marcar tudo como OK pra ${c.dados.razaoSocial} em ${competencia}`}
+              className="flex size-5 shrink-0 items-center justify-center rounded-md text-sand-300 hover:bg-status-success-bg hover:text-status-success"
+            >
+              <CheckCheck className="size-3.5" />
+            </button>
+          )}
+        </div>
       </td>
       {mostrarPrefeitura && (
         <td className="border-b border-l border-sand-200 px-3 py-2 text-[11px] text-sand-600">

@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ArrowDown, ArrowUp, ArrowUpDown, Ban, Copy, Eraser } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Ban, CheckCheck, Copy, Eraser } from "lucide-react";
 import { useAppStore } from "@/lib/store/app-store";
 import {
   CHECKLIST_STATUS,
@@ -543,9 +543,21 @@ function RotinaTable({
                   <Checkbox checked={selecionados.has(c.id)} onCheckedChange={() => toggleCliente(c.id)} />
                 </td>
                 <td className="sticky left-9 z-10 whitespace-nowrap border-b border-sand-200 bg-inherit px-3 py-2 font-medium text-sand-800">
-                  <Link href={`/clientes/${c.id}`} className="hover:text-wine-700 hover:underline">
-                    {c.dados.razaoSocial}
-                  </Link>
+                  <div className="flex items-center gap-1.5">
+                    <Link href={`/clientes/${c.id}`} className="hover:text-wine-700 hover:underline">
+                      {c.dados.razaoSocial}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        for (const r of applicable ?? columns) setChecklist(c.id, competencia, r, "OK");
+                      }}
+                      title={`Marcar tudo como OK pra ${c.dados.razaoSocial} em ${competencia}`}
+                      className="flex size-5 shrink-0 items-center justify-center rounded-md text-sand-300 hover:bg-status-success-bg hover:text-status-success"
+                    >
+                      <CheckCheck className="size-3.5" />
+                    </button>
+                  </div>
                 </td>
                 {columns.map((r) => {
                   if (applicable && !applicable.includes(r)) {

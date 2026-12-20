@@ -6,7 +6,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Too
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { ArrowDown, ArrowUp, ArrowUpDown, Ban, Copy } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Ban, CheckCheck, Copy } from "lucide-react";
 import { useAppStore } from "@/lib/store/app-store";
 import { CHECKLIST_STATUS, ROTINAS_MEI, nomesParceirosDistintos, clienteAtivoNaCompetencia, clienteEmServicoOuComCorteMarcado, type ChecklistStatus, type Client } from "@/lib/types";
 import { competenciaAtual } from "@/lib/obrigacoes-departamentos";
@@ -374,6 +374,9 @@ export function MeiChecklist() {
                     isDispensadoPermanente={(rotina) => dispensasSet.has(`${c.id}|${rotina}`)}
                     onToggleDispensaPermanente={(rotina) => toggleDispensaPermanente(c.id, rotina)}
                     onMarcarDispensada={(rotina) => garantirDispensaPermanente(c.id, rotina)}
+                    onMarcarTudoOk={() => {
+                      for (const rotina of rotinas) setChecklistMei(c.id, competencia, rotina, "OK");
+                    }}
                   />
                 ))}
                 {myClients.length === 0 && (
@@ -402,6 +405,7 @@ function ClientRow({
   isDispensadoPermanente,
   onToggleDispensaPermanente,
   onMarcarDispensada,
+  onMarcarTudoOk,
 }: {
   client: Client;
   rotinas: readonly string[];
@@ -412,13 +416,26 @@ function ClientRow({
   isDispensadoPermanente?: (rotina: string) => boolean;
   onToggleDispensaPermanente?: (rotina: string) => void;
   onMarcarDispensada?: (rotina: string) => void;
+  onMarcarTudoOk?: () => void;
 }) {
   return (
     <tr className="bg-white odd:bg-sand-50">
       <td className="sticky left-0 z-10 whitespace-nowrap border-b border-sand-200 bg-inherit px-3 py-2 font-medium text-sand-800">
-        <Link href={`/clientes/${c.id}`} className="hover:text-wine-700 hover:underline">
-          {c.dados.razaoSocial}
-        </Link>
+        <div className="flex items-center gap-1.5">
+          <Link href={`/clientes/${c.id}`} className="hover:text-wine-700 hover:underline">
+            {c.dados.razaoSocial}
+          </Link>
+          {onMarcarTudoOk && (
+            <button
+              type="button"
+              onClick={onMarcarTudoOk}
+              title={`Marcar tudo como OK pra ${c.dados.razaoSocial} em ${competencia}`}
+              className="flex size-5 shrink-0 items-center justify-center rounded-md text-sand-300 hover:bg-status-success-bg hover:text-status-success"
+            >
+              <CheckCheck className="size-3.5" />
+            </button>
+          )}
+        </div>
       </td>
       {rotinas.map((r) => {
         const status = statusFor(c.id, competencia, r);
