@@ -26,6 +26,22 @@ function autorAtual(team: TeamMember[]): string {
   return email ?? "Sistema";
 }
 
+/** Lista de competências "YYYY-MM" de `inicio` até `fim`, ambos inclusive. */
+function competenciasEntre(inicio: string, fim: string): string[] {
+  const resultado: string[] = [];
+  let [ano, mes] = inicio.split("-").map(Number);
+  const [anoFim, mesFim] = fim.split("-").map(Number);
+  while (ano < anoFim || (ano === anoFim && mes <= mesFim)) {
+    resultado.push(`${ano}-${String(mes).padStart(2, "0")}`);
+    mes++;
+    if (mes > 12) {
+      mes = 1;
+      ano++;
+    }
+  }
+  return resultado;
+}
+
 function novaHistoricoEntry(team: TeamMember[], acao: string): HistoricoAcaoUsuario {
   return { id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, acao, autor: autorAtual(team), data: new Date().toISOString() };
 }
@@ -1427,6 +1443,27 @@ export const useAppStore = create<AppState>()(
 
       updateFinanceiroCliente: (clientId, patch) => {
         const before = useAppStore.getState().clients.find((c) => c.id === clientId);
+        // Cliente de parceiro: o valor mensal alimenta direto o "Histórico de
+        // honorários" (e o MRR de parceiros) pra toda competência que ainda
+        // não tem um valor próprio travado — ao trocar o valor mensal,
+        // congela o valor ANTIGO nas competências passadas (antes do mês
+        // real atual) antes de aplicar o novo, pra não retroagir meses já
+        // fechados.
+        if (before?.dados.clienteParceiro && patch.valorMensal !== undefined && patch.valorMensal !== before.financeiro.valorMensal) {
+          const inicio = before.financeiro.inicioObrigacoes || before.financeiro.inicioContrato;
+          const hoje = new Date();
+          const mesAtualReal = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+          if (inicio) {
+            const competenciasPassadas = competenciasEntre(inicio.slice(0, 7), mesAtualReal).filter((c) => c < mesAtualReal);
+            const recebimentosAtuais = useAppStore.getState().recebimentosParceiro;
+            for (const competencia of competenciasPassadas) {
+              const id = `parc-${clientId}-${competencia}`;
+              const existente = recebimentosAtuais.find((r) => r.id === id);
+              if (existente?.valor !== undefined) continue;
+              useAppStore.getState().updateRecebimentoParceiro(clientId, competencia, { valor: before.financeiro.valorMensal });
+            }
+          }
+        }
         set((s) => ({
           clients: s.clients.map((c) => (c.id === clientId ? { ...c, financeiro: { ...c.financeiro, ...patch } } : c)),
         }));
