@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Trash2, UserPlus, FileUp, Paperclip } from "lucide-react";
+import { Trash2, UserPlus, FileUp, Paperclip, Check } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -278,8 +278,28 @@ export function ProcessoDetailDialog({ processo, onClose }: { processo: Processo
                 type="date"
                 value={processo.dataPagamentoRestante ?? ""}
                 onChange={(e) => updateProcessoSocietario(processo.id, { dataPagamentoRestante: e.target.value })}
-                title="Quando o valor que falta (além do já pago) cair — some sozinho quando marcar como 'Pago'"
+                title="Quando o valor que falta (além do já pago) cair"
               />
+            </div>
+          )}
+          {processo.pagamento === "Parcial" && (
+            <div className="col-span-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const hoje = new Date().toISOString().slice(0, 10);
+                  updateProcessoSocietario(processo.id, {
+                    pagamento: "Pago",
+                    dataPagamento: processo.dataPagamentoRestante || processo.dataPagamento || hoje,
+                    valorPago: undefined,
+                    dataPagamentoRestante: undefined,
+                  });
+                }}
+              >
+                <Check className="size-3.5" /> Confirmar restante recebido — quitar processo
+              </Button>
             </div>
           )}
           {(processo.pagamento === "Pago" || processo.pagamento === "Parcial") && (
