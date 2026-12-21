@@ -1005,6 +1005,10 @@ export interface ProcessoSocietario {
   /** Quanto já entrou, só usado quando pagamento é "Parcial" — ex: cliente
    * pagou metade do valorProcesso e vai quitar o resto depois. */
   valorPago?: number;
+  /** Data em que o restante (valorProcesso - valorPago) foi ou vai ser pago —
+   * só usado quando pagamento é "Parcial", pra não perder a data do
+   * pagamento parcial original (dataPagamento) quando o resto cai depois. */
+  dataPagamentoRestante?: string;
   /** Banco em que o pagamento caiu — sem isso o processo fica de fora quando
    * o Financeiro filtra o "Recebido" por banco/tipo de pessoa. */
   banco?: string;

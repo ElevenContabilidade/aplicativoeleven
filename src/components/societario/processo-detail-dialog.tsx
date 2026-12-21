@@ -234,8 +234,13 @@ export function ProcessoDetailDialog({ processo, onClose }: { processo: Processo
                 const temData = pagamento === "Pago" || pagamento === "Parcial";
                 updateProcessoSocietario(processo.id, {
                   pagamento,
-                  dataPagamento: temData ? (processo.dataPagamento ?? hoje) : undefined,
+                  dataPagamento: temData
+                    ? pagamento === "Pago"
+                      ? (processo.dataPagamentoRestante ?? processo.dataPagamento ?? hoje)
+                      : (processo.dataPagamento ?? hoje)
+                    : undefined,
                   valorPago: pagamento === "Parcial" ? processo.valorPago : undefined,
+                  dataPagamentoRestante: pagamento === "Parcial" ? processo.dataPagamentoRestante : undefined,
                 });
               }}
             >
@@ -263,6 +268,17 @@ export function ProcessoDetailDialog({ processo, onClose }: { processo: Processo
                 value={processo.valorPago ?? ""}
                 onChange={(e) => updateProcessoSocietario(processo.id, { valorPago: Number(e.target.value) || 0 })}
                 placeholder="0"
+              />
+            </div>
+          )}
+          {processo.pagamento === "Parcial" && (
+            <div>
+              <Label className="mb-1 block">Data do pagamento do restante</Label>
+              <Input
+                type="date"
+                value={processo.dataPagamentoRestante ?? ""}
+                onChange={(e) => updateProcessoSocietario(processo.id, { dataPagamentoRestante: e.target.value })}
+                title="Quando o valor que falta (além do já pago) cair — some sozinho quando marcar como 'Pago'"
               />
             </div>
           )}
