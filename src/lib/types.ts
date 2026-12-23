@@ -1676,6 +1676,10 @@ export interface ConvencaoColetiva {
   vigenciaInicio: string;
   vigenciaFim: string;
   pisoSalarial?: number;
+  /** Tabela de pisos por função, quando a convenção define mais de um (ex:
+   * "a) Confeiteiro, Padeiro... R$ 1.859,00", "b) Auxiliares... R$ 1.750,00")
+   * em vez de um valor único — lida da cláusula de piso salarial. */
+  pisosSalariais?: ConvencaoPisoSalarial[];
   /** % do reajuste salarial do período (cláusula de reajuste). */
   reajusteSalarialPct?: number;
   /** % da contribuição confederativa (descontada do empregado). */
@@ -1713,4 +1717,14 @@ export interface ConvencaoClausula {
   /** "DA CONTRIBUIÇÃO CONFEDERATIVA DO EMPREGADO" */
   titulo: string;
   texto: string;
+}
+
+export interface ConvencaoPisoSalarial {
+  /** "CONFEITEIRO, PADEIRO, COZINHEIRO..." */
+  funcao: string;
+  /** Valor em R$, quando a função tem um valor explícito (ausente quando o
+   * texto diz só "um salário-mínimo vigente", sem número). */
+  valor?: number;
+  /** Texto original do valor ("R$ 1.859,00" ou "um salário-mínimo vigente"). */
+  valorTexto: string;
 }

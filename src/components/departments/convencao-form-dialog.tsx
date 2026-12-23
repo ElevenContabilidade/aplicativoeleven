@@ -12,7 +12,7 @@ import { useAppStore } from "@/lib/store/app-store";
 import { uploadAnexoConvencao } from "@/lib/upload-anexo-convencao";
 import { extractPdfText } from "@/lib/pdf-text";
 import { extractConvencaoColetiva } from "@/lib/convencao-extract";
-import type { ConvencaoClausula, ConvencaoColetiva } from "@/lib/types";
+import type { ConvencaoClausula, ConvencaoColetiva, ConvencaoPisoSalarial } from "@/lib/types";
 import { formatBytes } from "@/lib/utils";
 
 type ExtractState = "idle" | "extracting" | "found" | "not-found" | "unsupported" | "error";
@@ -46,6 +46,7 @@ export function ConvencaoFormDialog({
   const [resumo, setResumo] = useState(convencao?.resumo ?? "");
   const [clausulas, setClausulas] = useState<ConvencaoClausula[] | undefined>(convencao?.clausulas);
   const [pontosImportantes, setPontosImportantes] = useState<string[] | undefined>(convencao?.pontosImportantes);
+  const [pisosSalariais, setPisosSalariais] = useState<ConvencaoPisoSalarial[] | undefined>(convencao?.pisosSalariais);
   const [file, setFile] = useState<File | null>(null);
   const [extractState, setExtractState] = useState<ExtractState>("idle");
   const [salvando, setSalvando] = useState(false);
@@ -60,7 +61,8 @@ export function ConvencaoFormDialog({
     setApelido(""); setSindicato(""); setCategoria(""); setNumeroRegistroMte("");
     setVigenciaInicio(""); setVigenciaFim(""); setPisoSalarial("");
     setReajusteSalarialPct(""); setContribuicaoConfederativaPct(""); setContribuicaoAssistencialPct(""); setDataBase("");
-    setAbrangencia(""); setClientesIds([]); setResumo(""); setClausulas(undefined); setPontosImportantes(undefined); setFile(null); setExtractState("idle"); setErro(null);
+    setAbrangencia(""); setClientesIds([]); setResumo(""); setClausulas(undefined); setPontosImportantes(undefined);
+    setPisosSalariais(undefined); setFile(null); setExtractState("idle"); setErro(null);
   }
 
   function toggleCliente(clienteId: string) {
@@ -94,6 +96,7 @@ export function ConvencaoFormDialog({
       if (dados.abrangencia) setAbrangencia(dados.abrangencia);
       if (dados.clausulas.length > 0) setClausulas(dados.clausulas);
       if (dados.pontosImportantes.length > 0) setPontosImportantes(dados.pontosImportantes);
+      if (dados.pisosSalariais.length > 0) setPisosSalariais(dados.pisosSalariais);
       const achouAlgo = !!(dados.sindicato || dados.vigenciaInicio || dados.pisoSalarial);
       setExtractState(achouAlgo ? "found" : "not-found");
     } catch {
@@ -135,6 +138,7 @@ export function ConvencaoFormDialog({
         resumo: resumo.trim() || undefined,
         clausulas,
         pontosImportantes,
+        pisosSalariais,
         anexoNome,
         anexoUrl,
       };

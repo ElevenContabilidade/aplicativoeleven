@@ -1,4 +1,4 @@
-import type { ConvencaoClausula } from "@/lib/types";
+import type { ConvencaoClausula, ConvencaoPisoSalarial } from "@/lib/types";
 
 const MESES: Record<string, string> = {
   janeiro: "01", fevereiro: "02", março: "03", marco: "03", abril: "04",
@@ -92,6 +92,30 @@ function findPercentualPerto(text: string, ancora: string, janela = 600): number
 function findDataBase(text: string): string | undefined {
   const match = text.match(/data-base[^.]{0,80}?\bem\s*([^.,]+)/i);
   return match?.[1].trim();
+}
+
+/** Muitas convenções (ex: panificação) não têm um piso único — listam um
+ * valor por função na própria cláusula de piso salarial, item por item ("a)
+ * Confeiteiro...: R$ X; b) Auxiliares...: R$ Y..."). O separador entre a
+ * função e o valor varia (":", "," ou nada) — por isso é opcional aqui. Nem
+ * toda função tem um valor em R$: "um salário-mínimo vigente" também conta
+ * (sem número, mas ainda é informação útil pro dashboard). */
+function extractPisosSalariais(clausulas: ConvencaoClausula[]): ConvencaoPisoSalarial[] {
+  const clausula = clausulas.find((c) => /PISO/i.test(c.titulo) && /SALARI/i.test(c.titulo));
+  if (!clausula) return [];
+  const pisos: ConvencaoPisoSalarial[] = [];
+  const re = /\b([a-z])\)\s*([A-ZÀ-Ú][^:;.]+?)\s*[:,]?\s*((?:R\$\s*[\d.,]+)|(?:um sal[áa]rio[- ]m[íi]nimo[^;.]*))/gi;
+  for (const m of clausula.texto.matchAll(re)) {
+    const funcao = m[2].trim();
+    const valorTexto = m[3].trim();
+    const valorMatch = valorTexto.match(/R\$\s*([\d.,]+)/);
+    pisos.push({
+      funcao,
+      valor: valorMatch ? Number(valorMatch[1].replace(/\./g, "").replace(",", ".")) : undefined,
+      valorTexto,
+    });
+  }
+  return pisos;
 }
 
 // ---------- Cláusulas (biblioteca de tópicos) ----------
@@ -203,6 +227,7 @@ export interface ConvencaoExtraida {
   vigenciaInicio?: string;
   vigenciaFim?: string;
   pisoSalarial?: number;
+  pisosSalariais: ConvencaoPisoSalarial[];
   abrangencia?: string;
   reajusteSalarialPct?: number;
   contribuicaoConfederativaPct?: number;
@@ -232,6 +257,7 @@ export function extractConvencaoColetiva(rawText: string): ConvencaoExtraida {
     vigenciaInicio: vigencia.inicio,
     vigenciaFim: vigencia.fim,
     pisoSalarial: findPisoSalarial(text),
+    pisosSalariais: extractPisosSalariais(clausulas),
     abrangencia: abrangencia.abrangencia,
     // Sem "de" no final do âncora — algumas convenções dizem "reajuste
     // salarial MÍNIMO de X%", e a palavra no meio quebrava a busca.

@@ -5,6 +5,7 @@ import { ChevronDown, Paperclip, Search, Users, Wallet, Percent, CalendarClock, 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { useAppStore } from "@/lib/store/app-store";
 import { statusConvencaoColetiva, type StatusConvencao } from "@/lib/convencoes-coletivas";
@@ -76,6 +77,32 @@ export function ConvencaoDetailDialog({ convencao, onClose }: { convencao: Conve
           {convencao.dataBase && <MetricCard label="Data-base" value={convencao.dataBase} icon={CalendarClock} />}
           <MetricCard label="Clientes vinculados" value={clientesVinculados.length} icon={Users} />
         </div>
+
+        {!!convencao.pisosSalariais?.length && (
+          <div>
+            <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-sand-700">
+              <Wallet className="size-3.5 text-wine-600" /> Pisos salariais por função
+            </p>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Função</TableHead>
+                  <TableHead className="w-36 text-right">Piso</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {convencao.pisosSalariais.map((p, i) => (
+                  <TableRow key={i}>
+                    <TableCell className="text-xs">{p.funcao}</TableCell>
+                    <TableCell className="text-right text-xs font-semibold text-wine-700">
+                      {p.valor ? formatCurrency(p.valor) : p.valorTexto}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
 
         {!!convencao.pontosImportantes?.length && (
           <div>
