@@ -32,7 +32,7 @@ function findNumeroRegistroMte(text: string): string | undefined {
  * extração do PDF) — o padrão tolera isso. */
 const CNPJ_NUMERO_RE = "\\d{2}\\.\\s?\\d{3}\\.\\s?\\d{3}\\/\\s?\\d{4}\\s?-\\s?\\d{2}";
 const SINDICATO_CONECTOR_RE =
-  /,?\s*(pessoa jurídica de direito privado,?\s*)?(inscrit[ao] no )?CNPJ\s*(sob\s*)?(n[ºo°.]?\s*)?$/i;
+  /,?\s*(pessoa jurídica de direito privado,?\s*)?(inscrit[ao] no )?CNPJ(\/MF)?\s*(sob\s*)?(o\s+)?(n[ºo°.]?\s*)?:?\s*$/i;
 function findSindicato(text: string): string | undefined {
   // Às vezes o sindicato dos trabalhadores vem abreviado ("SIND TRAB NA IND
   // DA CONSTRUÇÃO..." em vez de "SINDICATO DOS TRABALHADORES...") — \bSIND\b
@@ -45,13 +45,18 @@ function findSindicato(text: string): string | undefined {
   return dosTrabalhadores ?? candidatos[0];
 }
 
+/** Documentos sem o cabeçalho padrão do Mediador às vezes mencionam
+ * "vigência" várias vezes antes da cláusula de verdade (cabeçalho repetido
+ * em toda página, datas em formato numérico em alguma cláusula de reajuste
+ * etc.) — tenta cada ocorrência da palavra até achar uma com as duas datas
+ * por extenso de verdade, em vez de desistir na primeira que não serve. */
 function findVigencia(text: string): { inicio?: string; fim?: string } {
-  const idx = text.search(/VIG[ÊE]NCIA/i);
-  if (idx === -1) return {};
-  const slice = text.slice(idx, idx + 300);
-  const datas = [...slice.matchAll(new RegExp(DATA_EXTENSA_RE.source, "gi"))];
-  if (datas.length < 2) return {};
-  return { inicio: toIsoExtenso(datas[0]), fim: toIsoExtenso(datas[1]) };
+  for (const m of text.matchAll(/VIG[ÊE]NCIA/gi)) {
+    const slice = text.slice(m.index, m.index + 300);
+    const datas = [...slice.matchAll(new RegExp(DATA_EXTENSA_RE.source, "gi"))];
+    if (datas.length >= 2) return { inicio: toIsoExtenso(datas[0]), fim: toIsoExtenso(datas[1]) };
+  }
+  return {};
 }
 
 /** Algumas convenções repetem a frase-padrão do Mediador antes de dizer a
@@ -61,10 +66,20 @@ function findVigencia(text: string): { inicio?: string; fim?: string } {
 const CATEGORIA_PREAMBULO_RE = /^A presente Convenção Coletiva de Trabalho abrangerá a\s+categoria\s+/i;
 function findAbrangencia(text: string): { categoria?: string; abrangencia?: string } {
   const match = text.match(/categoria\(s\)\s*(.+?)\s*,\s*com abrangência territorial em\s*(.+?)\s*\./i);
-  if (!match) return {};
-  const [, categoriaBruta, territorio] = match;
-  const categoria = categoriaBruta.replace(CATEGORIA_PREAMBULO_RE, "").trim();
-  return { categoria, abrangencia: `${categoria} — ${territorio.trim()}` };
+  if (match) {
+    const [, categoriaBruta, territorio] = match;
+    const categoria = categoriaBruta.replace(CATEGORIA_PREAMBULO_RE, "").trim();
+    return { categoria, abrangencia: `${categoria} — ${territorio.trim()}` };
+  }
+  // Documentos que não vêm do padrão de exportação do Mediador descrevem a
+  // categoria com texto livre, sem o "com abrangência territorial em" —
+  // ex: "abrange os empregados... no âmbito da categoria econômica - X".
+  const matchLivre = text.match(/categoria\s+econ[ôo]mica\s*-\s*(.+?)\s*(?:integrante|representad|\.)/i);
+  if (matchLivre) {
+    const categoria = matchLivre[1].trim();
+    return { categoria, abrangencia: categoria };
+  }
+  return {};
 }
 
 /** Nem toda convenção tem um piso único ("piso salarial de R$ X") — muitas
