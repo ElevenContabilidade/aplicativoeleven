@@ -1697,6 +1697,10 @@ export interface ConvencaoColetiva {
    * "resumo por tópicos" completo, sem precisar abrir o PDF pra achar uma
    * cláusula específica (ex: contribuições, adicionais, estabilidades). */
   clausulas?: ConvencaoClausula[];
+  /** Pontos-chave extraídos automaticamente das cláusulas (vale-alimentação,
+   * jornada, estabilidade, multas etc.) — um resumo rápido em tópicos pra não
+   * precisar abrir/buscar na biblioteca de cláusulas inteira. */
+  pontosImportantes?: string[];
   anexoNome?: string;
   anexoUrl?: string;
 }

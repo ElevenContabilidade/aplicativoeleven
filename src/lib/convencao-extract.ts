@@ -126,6 +126,48 @@ export function extractClausulas(rawText: string): ConvencaoClausula[] {
   return clausulas;
 }
 
+// ---------- Pontos importantes (resumo rápido em tópicos) ----------
+
+/** Tópicos que mais importam pro dia a dia do Departamento Pessoal — cada um
+ * vira um bullet (rótulo + primeira frase da cláusula correspondente), pra
+ * dar um resumo rápido sem precisar abrir a biblioteca de cláusulas inteira
+ * procurando. Ordem = prioridade de exibição. */
+const TOPICOS_IMPORTANTES: { label: string; re: RegExp }[] = [
+  { label: "Vale-alimentação/refeição", re: /ALIMENTA[ÇC][ÃA]O|REFEI[ÇC][ÃA]O|CESTA B[ÁA]SICA/ },
+  { label: "Auxílio-creche", re: /CRECHE/ },
+  { label: "Jornada de trabalho", re: /JORNADA\s+DE\s+TRABALHO/ },
+  { label: "Horas extras", re: /HORA(S)?\s+EXTRA/ },
+  { label: "Adicional noturno", re: /ADICIONAL\s+NOTURNO/ },
+  { label: "Estabilidade", re: /ESTABILIDADE/ },
+  { label: "Décimo terceiro salário", re: /D[ÉE]CIMO\s+TERCEIRO/ },
+  { label: "Equipamento de proteção (EPI)", re: /EQUIPAMENTO(S)?\s+DE\s+PROTE[ÇC][ÃA]O|\bEPI\b/ },
+  { label: "Aviso prévio / rescisão", re: /AVISO\s+PR[ÉE]VIO|RESCIS[ÃA]O/ },
+  { label: "Plano de saúde / assistência médica", re: /PLANO\s+DE\s+SA[ÚU]DE|ASSIST[ÊE]NCIA\s+M[ÉE]DICA/ },
+  { label: "Seguro de vida", re: /SEGURO\s+DE\s+VIDA/ },
+  { label: "Férias", re: /\bF[ÉE]RIAS\b/ },
+  { label: "Multa por descumprimento", re: /MULTA/ },
+];
+
+/** Primeira frase do corpo da cláusula (até o primeiro ". Maiúscula"),
+ * truncada — o bullet não precisa do texto legal inteiro, só o essencial. */
+function primeiraFrase(texto: string, max = 180): string {
+  const fim = texto.search(/\.\s+[A-ZÀ-Ú]/);
+  const frase = fim === -1 ? texto : texto.slice(0, fim + 1);
+  return frase.length > max ? `${frase.slice(0, max - 1).trimEnd()}…` : frase;
+}
+
+/** Varre a biblioteca de cláusulas já extraída e monta até um bullet por
+ * tópico da lista acima (o primeiro que bater em cada um), formato
+ * "Rótulo: primeira frase da cláusula". */
+export function extractPontosImportantes(clausulas: ConvencaoClausula[]): string[] {
+  const pontos: string[] = [];
+  for (const { label, re } of TOPICOS_IMPORTANTES) {
+    const clausula = clausulas.find((c) => re.test(c.titulo));
+    if (clausula) pontos.push(`${label}: ${primeiraFrase(clausula.texto)}`);
+  }
+  return pontos;
+}
+
 export interface ConvencaoExtraida {
   sindicato?: string;
   categoria?: string;
@@ -139,6 +181,7 @@ export interface ConvencaoExtraida {
   contribuicaoAssistencialPct?: number;
   dataBase?: string;
   clausulas: ConvencaoClausula[];
+  pontosImportantes: string[];
 }
 
 /**
@@ -153,6 +196,7 @@ export function extractConvencaoColetiva(rawText: string): ConvencaoExtraida {
   const text = rawText.replace(/\s+/g, " ");
   const vigencia = findVigencia(text);
   const abrangencia = findAbrangencia(text);
+  const clausulas = extractClausulas(text);
   return {
     sindicato: findSindicato(text),
     categoria: abrangencia.categoria,
@@ -165,6 +209,7 @@ export function extractConvencaoColetiva(rawText: string): ConvencaoExtraida {
     contribuicaoConfederativaPct: findPercentualPerto(text, "Contribuição Confederativa"),
     contribuicaoAssistencialPct: findPercentualPerto(text, "Contribuição Assistencial dos Empregados"),
     dataBase: findDataBase(text),
-    clausulas: extractClausulas(text),
+    clausulas,
+    pontosImportantes: extractPontosImportantes(clausulas),
   };
 }

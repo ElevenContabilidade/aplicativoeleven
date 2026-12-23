@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown, Paperclip, Search, Users, Wallet, Percent, CalendarClock, Landmark } from "lucide-react";
+import { ChevronDown, Paperclip, Search, Users, Wallet, Percent, CalendarClock, Landmark, ListChecks } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -76,6 +76,27 @@ export function ConvencaoDetailDialog({ convencao, onClose }: { convencao: Conve
           {convencao.dataBase && <MetricCard label="Data-base" value={convencao.dataBase} icon={CalendarClock} />}
           <MetricCard label="Clientes vinculados" value={clientesVinculados.length} icon={Users} />
         </div>
+
+        {!!convencao.pontosImportantes?.length && (
+          <div>
+            <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-sand-700">
+              <ListChecks className="size-3.5 text-wine-600" /> Pontos importantes
+            </p>
+            <ul className="space-y-1.5 rounded-lg border border-sand-200 bg-sand-50 p-3">
+              {convencao.pontosImportantes.map((ponto, i) => {
+                const [rotulo, ...resto] = ponto.split(": ");
+                return (
+                  <li key={i} className="flex gap-1.5 text-xs text-sand-700">
+                    <span className="mt-0.5 text-wine-600">•</span>
+                    <span>
+                      <span className="font-semibold">{rotulo}:</span> {resto.join(": ")}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
 
         {clientesVinculados.length > 0 && (
           <div>

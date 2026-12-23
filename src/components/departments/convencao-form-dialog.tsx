@@ -45,6 +45,7 @@ export function ConvencaoFormDialog({
   const [clientesIds, setClientesIds] = useState<string[]>(convencao?.clientesIds ?? []);
   const [resumo, setResumo] = useState(convencao?.resumo ?? "");
   const [clausulas, setClausulas] = useState<ConvencaoClausula[] | undefined>(convencao?.clausulas);
+  const [pontosImportantes, setPontosImportantes] = useState<string[] | undefined>(convencao?.pontosImportantes);
   const [file, setFile] = useState<File | null>(null);
   const [extractState, setExtractState] = useState<ExtractState>("idle");
   const [salvando, setSalvando] = useState(false);
@@ -59,7 +60,7 @@ export function ConvencaoFormDialog({
     setApelido(""); setSindicato(""); setCategoria(""); setNumeroRegistroMte("");
     setVigenciaInicio(""); setVigenciaFim(""); setPisoSalarial("");
     setReajusteSalarialPct(""); setContribuicaoConfederativaPct(""); setContribuicaoAssistencialPct(""); setDataBase("");
-    setAbrangencia(""); setClientesIds([]); setResumo(""); setClausulas(undefined); setFile(null); setExtractState("idle"); setErro(null);
+    setAbrangencia(""); setClientesIds([]); setResumo(""); setClausulas(undefined); setPontosImportantes(undefined); setFile(null); setExtractState("idle"); setErro(null);
   }
 
   function toggleCliente(clienteId: string) {
@@ -92,6 +93,7 @@ export function ConvencaoFormDialog({
       if (dados.dataBase) setDataBase(dados.dataBase);
       if (dados.abrangencia) setAbrangencia(dados.abrangencia);
       if (dados.clausulas.length > 0) setClausulas(dados.clausulas);
+      if (dados.pontosImportantes.length > 0) setPontosImportantes(dados.pontosImportantes);
       const achouAlgo = !!(dados.sindicato || dados.vigenciaInicio || dados.pisoSalarial);
       setExtractState(achouAlgo ? "found" : "not-found");
     } catch {
@@ -132,6 +134,7 @@ export function ConvencaoFormDialog({
         clientesIds: clientesIds.length > 0 ? clientesIds : undefined,
         resumo: resumo.trim() || undefined,
         clausulas,
+        pontosImportantes,
         anexoNome,
         anexoUrl,
       };
