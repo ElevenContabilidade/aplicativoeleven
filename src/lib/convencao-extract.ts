@@ -20,16 +20,22 @@ function findNumeroRegistroMte(text: string): string | undefined {
   return text.match(/NÚMERO DE REGISTRO NO MTE:\s*(\S+)/i)?.[1];
 }
 
-/** Toda convenção tem dois sindicatos (patronal e dos trabalhadores),
- * ambos no formato "SINDICATO ..., CNPJ n. ..." — prioriza o dos
- * trabalhadores (é o que importa pros direitos/obrigações que a Kauane
+/** Toda convenção tem dois sindicatos (patronal e dos trabalhadores) — prioriza
+ * o dos trabalhadores (é o que importa pros direitos/obrigações que a Kauane
  * quer acompanhar), caindo no primeiro que achar se não identificar qual é.
- * O nome do sindicato às vezes tem vírgula no meio (ex: "...CONFEITARIA,
- * MASSAS ALIMENTÍCIAS..."), antes da vírgula de verdade que antecede o CNPJ
- * — por isso usa `.` (aceita vírgula) em vez de `[^,]`, senão o match para
- * na primeira vírgula interna e nunca chega no "CNPJ". */
+ * A frase entre o nome do sindicato e o CNPJ varia bastante entre documentos
+ * ("CNPJ n. X", "pessoa jurídica de direito privado, inscrita no CNPJ sob nº
+ * X"...) — em vez de tentar prever todas, ancora direto no formato do NÚMERO
+ * do CNPJ (sempre igual), que é o ponto fixo confiável, e depois limpa
+ * qualquer sobra de frase de ligação colada no fim do nome capturado. O
+ * número às vezes vem com espaço solto no meio (ex: "0001- 28", artefato da
+ * extração do PDF) — o padrão tolera isso. */
+const CNPJ_NUMERO_RE = "\\d{2}\\.\\s?\\d{3}\\.\\s?\\d{3}\\/\\s?\\d{4}\\s?-\\s?\\d{2}";
+const SINDICATO_CONECTOR_RE =
+  /,?\s*(pessoa jurídica de direito privado,?\s*)?(inscrit[ao] no )?CNPJ\s*(sob\s*)?(n[ºo°.]?\s*)?$/i;
 function findSindicato(text: string): string | undefined {
-  const candidatos = [...text.matchAll(/SINDICATO\s+(.{5,200}?),\s*CNPJ/gi)].map((m) => `SINDICATO ${m[1].trim()}`);
+  const re = new RegExp(`SINDICATO\\s+(.{5,250}?)${CNPJ_NUMERO_RE}`, "gi");
+  const candidatos = [...text.matchAll(re)].map((m) => `SINDICATO ${m[1].replace(SINDICATO_CONECTOR_RE, "").trim().replace(/,$/, "").trim()}`);
   if (candidatos.length === 0) return undefined;
   const dosTrabalhadores = candidatos.find((c) => /TRABALHADOR|EMPREGADO/i.test(c));
   return dosTrabalhadores ?? candidatos[0];
@@ -79,8 +85,12 @@ function findPercentualPerto(text: string, ancora: string, janela = 600): number
   return match ? Number(match[1].replace(",", ".")) : undefined;
 }
 
+/** Entre "data-base" e a palavra "em" (que introduz o mês) às vezes vem uma
+ * oração inteira colada ("data-base da categoria, incluindo os referidos
+ * pisos salariais, em 01º de janeiro") — a janela de até 80 chars absorve
+ * esse tipo de inciso sem precisar prever o texto exato dele. */
 function findDataBase(text: string): string | undefined {
-  const match = text.match(/data-base\s*(?:da categoria\s*)?em\s*([^.,]+)/i);
+  const match = text.match(/data-base[^.]{0,80}?\bem\s*([^.,]+)/i);
   return match?.[1].trim();
 }
 
