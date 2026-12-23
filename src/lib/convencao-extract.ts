@@ -71,14 +71,22 @@ function findAbrangencia(text: string): { categoria?: string; abrangencia?: stri
  * listam um piso por função (a, b, c...). Sem a frase exata, cai pro
  * primeiro valor em R$ mencionado logo depois de "piso salarial" (geral-
  * mente o da função que abre a lista) — aproximado, mas melhor que nada. */
+function parseValorBR(valor: string): number {
+  return Number(valor.replace(/\./g, "").replace(",", "."));
+}
 function findPisoSalarial(text: string): number | undefined {
   const direto = text.match(/piso salarial de R\$\s*([\d.,]+)/i);
-  if (direto) return Number(direto[1].replace(/\./g, "").replace(",", "."));
+  if (direto) return parseValorBR(direto[1]);
+  // Documentos que descrevem o reajuste como "X%, com referência ao salário
+  // de R$Y, ficando um piso Z" — o valor que importa é Z (o piso NOVO), não
+  // Y (a referência antiga) — às vezes vem sem "R$" na frente mesmo.
+  const ficandoPiso = text.match(/ficando\s+(?:um\s+)?piso\s+(?:de\s+)?(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{2})/i);
+  if (ficandoPiso) return parseValorBR(ficandoPiso[1]);
   const idx = text.search(/piso salarial/i);
   if (idx === -1) return undefined;
   const janela = text.slice(idx, idx + 600);
   const valor = janela.match(/R\$\s*([\d.,]+)/);
-  return valor ? Number(valor[1].replace(/\./g, "").replace(",", ".")) : undefined;
+  return valor ? parseValorBR(valor[1]) : undefined;
 }
 
 function findPercentualPerto(text: string, ancora: string, janela = 600): number | undefined {
@@ -285,8 +293,12 @@ export function extractConvencaoColetiva(rawText: string): ConvencaoExtraida {
     contribuicaoConfederativaValor: findPercentualPerto(text, "Contribuição Confederativa")
       ? undefined
       : findValorPerto(text, "Contribuição Confederativa"),
-    contribuicaoAssistencialPct: findPercentualPerto(text, "Contribuição Assistencial dos Empregados"),
-    contribuicaoAssistencialValor: findPercentualPerto(text, "Contribuição Assistencial dos Empregados")
+    // O título da cláusula do empregado varia bastante ("dos Empregados",
+    // "Mensal (Laboral)"...) — sem exigir esse texto exato, só "Contribuição
+    // Assistencial" puro, que bate com a primeira ocorrência no documento
+    // (sempre a do empregado/laboral, antes da do empregador/patronal).
+    contribuicaoAssistencialPct: findPercentualPerto(text, "Contribuição Assistencial"),
+    contribuicaoAssistencialValor: findPercentualPerto(text, "Contribuição Assistencial")
       ? undefined
       : findValorPerto(text, "Contribuição Assistencial"),
     dataBase: findDataBase(text),
