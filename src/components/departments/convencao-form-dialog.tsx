@@ -39,7 +39,9 @@ export function ConvencaoFormDialog({
   const [pisoSalarial, setPisoSalarial] = useState(convencao?.pisoSalarial?.toString() ?? "");
   const [reajusteSalarialPct, setReajusteSalarialPct] = useState(convencao?.reajusteSalarialPct?.toString() ?? "");
   const [contribuicaoConfederativaPct, setContribuicaoConfederativaPct] = useState(convencao?.contribuicaoConfederativaPct?.toString() ?? "");
+  const [contribuicaoConfederativaValor, setContribuicaoConfederativaValor] = useState(convencao?.contribuicaoConfederativaValor?.toString() ?? "");
   const [contribuicaoAssistencialPct, setContribuicaoAssistencialPct] = useState(convencao?.contribuicaoAssistencialPct?.toString() ?? "");
+  const [contribuicaoAssistencialValor, setContribuicaoAssistencialValor] = useState(convencao?.contribuicaoAssistencialValor?.toString() ?? "");
   const [dataBase, setDataBase] = useState(convencao?.dataBase ?? "");
   const [abrangencia, setAbrangencia] = useState(convencao?.abrangencia ?? "");
   const [clientesIds, setClientesIds] = useState<string[]>(convencao?.clientesIds ?? []);
@@ -60,7 +62,8 @@ export function ConvencaoFormDialog({
   function reset() {
     setApelido(""); setSindicato(""); setCategoria(""); setNumeroRegistroMte("");
     setVigenciaInicio(""); setVigenciaFim(""); setPisoSalarial("");
-    setReajusteSalarialPct(""); setContribuicaoConfederativaPct(""); setContribuicaoAssistencialPct(""); setDataBase("");
+    setReajusteSalarialPct(""); setContribuicaoConfederativaPct(""); setContribuicaoConfederativaValor("");
+    setContribuicaoAssistencialPct(""); setContribuicaoAssistencialValor(""); setDataBase("");
     setAbrangencia(""); setClientesIds([]); setResumo(""); setClausulas(undefined); setPontosImportantes(undefined);
     setPisosSalariais(undefined); setFile(null); setExtractState("idle"); setErro(null);
   }
@@ -91,7 +94,9 @@ export function ConvencaoFormDialog({
       if (dados.pisoSalarial) setPisoSalarial(String(dados.pisoSalarial));
       if (dados.reajusteSalarialPct) setReajusteSalarialPct(String(dados.reajusteSalarialPct));
       if (dados.contribuicaoConfederativaPct) setContribuicaoConfederativaPct(String(dados.contribuicaoConfederativaPct));
+      if (dados.contribuicaoConfederativaValor) setContribuicaoConfederativaValor(String(dados.contribuicaoConfederativaValor));
       if (dados.contribuicaoAssistencialPct) setContribuicaoAssistencialPct(String(dados.contribuicaoAssistencialPct));
+      if (dados.contribuicaoAssistencialValor) setContribuicaoAssistencialValor(String(dados.contribuicaoAssistencialValor));
       if (dados.dataBase) setDataBase(dados.dataBase);
       if (dados.abrangencia) setAbrangencia(dados.abrangencia);
       if (dados.clausulas.length > 0) setClausulas(dados.clausulas);
@@ -131,7 +136,9 @@ export function ConvencaoFormDialog({
         pisoSalarial: pisoSalarial ? Number(pisoSalarial.replace(",", ".")) : undefined,
         reajusteSalarialPct: reajusteSalarialPct ? Number(reajusteSalarialPct.replace(",", ".")) : undefined,
         contribuicaoConfederativaPct: contribuicaoConfederativaPct ? Number(contribuicaoConfederativaPct.replace(",", ".")) : undefined,
+        contribuicaoConfederativaValor: contribuicaoConfederativaValor ? Number(contribuicaoConfederativaValor.replace(",", ".")) : undefined,
         contribuicaoAssistencialPct: contribuicaoAssistencialPct ? Number(contribuicaoAssistencialPct.replace(",", ".")) : undefined,
+        contribuicaoAssistencialValor: contribuicaoAssistencialValor ? Number(contribuicaoAssistencialValor.replace(",", ".")) : undefined,
         dataBase: dataBase.trim() || undefined,
         abrangencia: abrangencia.trim() || undefined,
         clientesIds: clientesIds.length > 0 ? clientesIds : undefined,
@@ -235,9 +242,33 @@ export function ConvencaoFormDialog({
               <Label className="mb-1 block">Contribuição confederativa (%)</Label>
               <Input type="number" step="0.01" min="0" value={contribuicaoConfederativaPct} onChange={(e) => setContribuicaoConfederativaPct(e.target.value)} placeholder="0,00" />
             </div>
-            <div className="col-span-2">
+            <div>
+              <Label className="mb-1 block">Contribuição confederativa — valor fixo (R$)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                value={contribuicaoConfederativaValor}
+                onChange={(e) => setContribuicaoConfederativaValor(e.target.value)}
+                placeholder="0,00"
+                title="Quando a convenção cobra um valor fixo em vez de percentual (geralmente da empresa/patronal)"
+              />
+            </div>
+            <div>
               <Label className="mb-1 block">Contribuição assistencial dos empregados (%)</Label>
               <Input type="number" step="0.01" min="0" value={contribuicaoAssistencialPct} onChange={(e) => setContribuicaoAssistencialPct(e.target.value)} placeholder="0,00" />
+            </div>
+            <div>
+              <Label className="mb-1 block">Contribuição assistencial — valor fixo (R$)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                value={contribuicaoAssistencialValor}
+                onChange={(e) => setContribuicaoAssistencialValor(e.target.value)}
+                placeholder="0,00"
+                title="Quando a convenção cobra um valor fixo em vez de percentual (geralmente da empresa/patronal)"
+              />
             </div>
             <div className="col-span-2">
               <Label className="mb-1 block">Abrangência</Label>

@@ -71,8 +71,14 @@ export function ConvencaoDetailDialog({ convencao, onClose }: { convencao: Conve
           {!!convencao.contribuicaoConfederativaPct && (
             <MetricCard label="Contrib. confederativa" value={`${convencao.contribuicaoConfederativaPct}%`} icon={Landmark} />
           )}
+          {!convencao.contribuicaoConfederativaPct && !!convencao.contribuicaoConfederativaValor && (
+            <MetricCard label="Contrib. confederativa" value={formatCurrency(convencao.contribuicaoConfederativaValor)} icon={Landmark} />
+          )}
           {!!convencao.contribuicaoAssistencialPct && (
             <MetricCard label="Contrib. assistencial" value={`${convencao.contribuicaoAssistencialPct}%`} icon={Landmark} />
+          )}
+          {!convencao.contribuicaoAssistencialPct && !!convencao.contribuicaoAssistencialValor && (
+            <MetricCard label="Contrib. assistencial" value={formatCurrency(convencao.contribuicaoAssistencialValor)} icon={Landmark} />
           )}
           {convencao.dataBase && <MetricCard label="Data-base" value={convencao.dataBase} icon={CalendarClock} />}
           <MetricCard label="Clientes vinculados" value={clientesVinculados.length} icon={Users} />

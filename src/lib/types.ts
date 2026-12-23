@@ -1684,8 +1684,13 @@ export interface ConvencaoColetiva {
   reajusteSalarialPct?: number;
   /** % da contribuição confederativa (descontada do empregado). */
   contribuicaoConfederativaPct?: number;
+  /** Algumas convenções cobram a contribuição confederativa (geralmente da
+   * empresa/patronal) como valor fixo em R$ em vez de %. */
+  contribuicaoConfederativaValor?: number;
   /** % da contribuição assistencial dos empregados. */
   contribuicaoAssistencialPct?: number;
+  /** Idem contribuicaoConfederativaValor, pra contribuição assistencial. */
+  contribuicaoAssistencialValor?: number;
   /** Data-base da categoria, em texto livre (ex: "primeiro de junho"). */
   dataBase?: string;
   /** Clientes ou categoria de empresas abrangidos por essa convenção —

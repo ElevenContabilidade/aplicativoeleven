@@ -85,6 +85,17 @@ function findPercentualPerto(text: string, ancora: string, janela = 600): number
   return match ? Number(match[1].replace(",", ".")) : undefined;
 }
 
+/** Contribuições sindicais (confederativa/assistencial) às vezes são um
+ * valor fixo em R$ em vez de %, geralmente as cobradas da empresa (patronal)
+ * — pega o primeiro valor em R$ perto do âncora, só quando não achou %. */
+function findValorPerto(text: string, ancora: string, janela = 600): number | undefined {
+  const idx = text.search(new RegExp(ancora, "i"));
+  if (idx === -1) return undefined;
+  const slice = text.slice(idx, idx + janela);
+  const match = slice.match(/R\$\s*([\d.,]+)/);
+  return match ? Number(match[1].replace(/\./g, "").replace(",", ".")) : undefined;
+}
+
 /** Entre "data-base" e a palavra "em" (que introduz o mês) às vezes vem uma
  * oração inteira colada ("data-base da categoria, incluindo os referidos
  * pisos salariais, em 01º de janeiro") — a janela de até 80 chars absorve
@@ -231,7 +242,9 @@ export interface ConvencaoExtraida {
   abrangencia?: string;
   reajusteSalarialPct?: number;
   contribuicaoConfederativaPct?: number;
+  contribuicaoConfederativaValor?: number;
   contribuicaoAssistencialPct?: number;
+  contribuicaoAssistencialValor?: number;
   dataBase?: string;
   clausulas: ConvencaoClausula[];
   pontosImportantes: string[];
@@ -263,7 +276,15 @@ export function extractConvencaoColetiva(rawText: string): ConvencaoExtraida {
     // salarial MÍNIMO de X%", e a palavra no meio quebrava a busca.
     reajusteSalarialPct: findPercentualPerto(text, "reajuste salarial"),
     contribuicaoConfederativaPct: findPercentualPerto(text, "Contribuição Confederativa"),
+    // Só busca o valor fixo em R$ quando não achou %, pra não duplicar a
+    // mesma informação de duas formas quando o documento já usa percentual.
+    contribuicaoConfederativaValor: findPercentualPerto(text, "Contribuição Confederativa")
+      ? undefined
+      : findValorPerto(text, "Contribuição Confederativa"),
     contribuicaoAssistencialPct: findPercentualPerto(text, "Contribuição Assistencial dos Empregados"),
+    contribuicaoAssistencialValor: findPercentualPerto(text, "Contribuição Assistencial dos Empregados")
+      ? undefined
+      : findValorPerto(text, "Contribuição Assistencial"),
     dataBase: findDataBase(text),
     clausulas,
     pontosImportantes: extractPontosImportantes(clausulas),
