@@ -23,9 +23,13 @@ function findNumeroRegistroMte(text: string): string | undefined {
 /** Toda convenção tem dois sindicatos (patronal e dos trabalhadores),
  * ambos no formato "SINDICATO ..., CNPJ n. ..." — prioriza o dos
  * trabalhadores (é o que importa pros direitos/obrigações que a Kauane
- * quer acompanhar), caindo no primeiro que achar se não identificar qual é. */
+ * quer acompanhar), caindo no primeiro que achar se não identificar qual é.
+ * O nome do sindicato às vezes tem vírgula no meio (ex: "...CONFEITARIA,
+ * MASSAS ALIMENTÍCIAS..."), antes da vírgula de verdade que antecede o CNPJ
+ * — por isso usa `.` (aceita vírgula) em vez de `[^,]`, senão o match para
+ * na primeira vírgula interna e nunca chega no "CNPJ". */
 function findSindicato(text: string): string | undefined {
-  const candidatos = [...text.matchAll(/SINDICATO[^,]*?,\s*CNPJ/gi)].map((m) => m[0].replace(/,\s*CNPJ$/i, "").trim());
+  const candidatos = [...text.matchAll(/SINDICATO\s+(.{5,200}?),\s*CNPJ/gi)].map((m) => `SINDICATO ${m[1].trim()}`);
   if (candidatos.length === 0) return undefined;
   const dosTrabalhadores = candidatos.find((c) => /TRABALHADOR|EMPREGADO/i.test(c));
   return dosTrabalhadores ?? candidatos[0];
@@ -40,17 +44,31 @@ function findVigencia(text: string): { inicio?: string; fim?: string } {
   return { inicio: toIsoExtenso(datas[0]), fim: toIsoExtenso(datas[1]) };
 }
 
+/** Algumas convenções repetem a frase-padrão do Mediador antes de dizer a
+ * categoria de verdade ("abrangerá a(s) categoria(s)   A presente Convenção
+ * Coletiva de Trabalho abrangerá a categoria dos trabalhadores..."), que sem
+ * esse corte vinha inteira pro campo Categoria. */
+const CATEGORIA_PREAMBULO_RE = /^A presente Convenção Coletiva de Trabalho abrangerá a\s+categoria\s+/i;
 function findAbrangencia(text: string): { categoria?: string; abrangencia?: string } {
   const match = text.match(/categoria\(s\)\s*(.+?)\s*,\s*com abrangência territorial em\s*(.+?)\s*\./i);
   if (!match) return {};
-  const [, categoria, territorio] = match;
-  return { categoria: categoria.trim(), abrangencia: `${categoria.trim()} — ${territorio.trim()}` };
+  const [, categoriaBruta, territorio] = match;
+  const categoria = categoriaBruta.replace(CATEGORIA_PREAMBULO_RE, "").trim();
+  return { categoria, abrangencia: `${categoria} — ${territorio.trim()}` };
 }
 
+/** Nem toda convenção tem um piso único ("piso salarial de R$ X") — muitas
+ * listam um piso por função (a, b, c...). Sem a frase exata, cai pro
+ * primeiro valor em R$ mencionado logo depois de "piso salarial" (geral-
+ * mente o da função que abre a lista) — aproximado, mas melhor que nada. */
 function findPisoSalarial(text: string): number | undefined {
-  const match = text.match(/piso salarial de R\$\s*([\d.,]+)/i);
-  if (!match) return undefined;
-  return Number(match[1].replace(/\./g, "").replace(",", "."));
+  const direto = text.match(/piso salarial de R\$\s*([\d.,]+)/i);
+  if (direto) return Number(direto[1].replace(/\./g, "").replace(",", "."));
+  const idx = text.search(/piso salarial/i);
+  if (idx === -1) return undefined;
+  const janela = text.slice(idx, idx + 600);
+  const valor = janela.match(/R\$\s*([\d.,]+)/);
+  return valor ? Number(valor[1].replace(/\./g, "").replace(",", ".")) : undefined;
 }
 
 function findPercentualPerto(text: string, ancora: string, janela = 600): number | undefined {
@@ -205,7 +223,9 @@ export function extractConvencaoColetiva(rawText: string): ConvencaoExtraida {
     vigenciaFim: vigencia.fim,
     pisoSalarial: findPisoSalarial(text),
     abrangencia: abrangencia.abrangencia,
-    reajusteSalarialPct: findPercentualPerto(text, "reajuste salarial de"),
+    // Sem "de" no final do âncora — algumas convenções dizem "reajuste
+    // salarial MÍNIMO de X%", e a palavra no meio quebrava a busca.
+    reajusteSalarialPct: findPercentualPerto(text, "reajuste salarial"),
     contribuicaoConfederativaPct: findPercentualPerto(text, "Contribuição Confederativa"),
     contribuicaoAssistencialPct: findPercentualPerto(text, "Contribuição Assistencial dos Empregados"),
     dataBase: findDataBase(text),
