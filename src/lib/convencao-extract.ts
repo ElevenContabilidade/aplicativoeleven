@@ -34,10 +34,14 @@ const CNPJ_NUMERO_RE = "\\d{2}\\.\\s?\\d{3}\\.\\s?\\d{3}\\/\\s?\\d{4}\\s?-\\s?\\
 const SINDICATO_CONECTOR_RE =
   /,?\s*(pessoa jurídica de direito privado,?\s*)?(inscrit[ao] no )?CNPJ\s*(sob\s*)?(n[ºo°.]?\s*)?$/i;
 function findSindicato(text: string): string | undefined {
-  const re = new RegExp(`SINDICATO\\s+(.{5,250}?)${CNPJ_NUMERO_RE}`, "gi");
+  // Às vezes o sindicato dos trabalhadores vem abreviado ("SIND TRAB NA IND
+  // DA CONSTRUÇÃO..." em vez de "SINDICATO DOS TRABALHADORES...") — \bSIND\b
+  // sozinho (sem "ICATO") também bate, e o teste de qual é "dos
+  // trabalhadores" aceita "TRAB" abreviado também.
+  const re = new RegExp(`\\bSIND(?:ICATO)?\\b\\s+(.{5,250}?)${CNPJ_NUMERO_RE}`, "gi");
   const candidatos = [...text.matchAll(re)].map((m) => `SINDICATO ${m[1].replace(SINDICATO_CONECTOR_RE, "").trim().replace(/,$/, "").trim()}`);
   if (candidatos.length === 0) return undefined;
-  const dosTrabalhadores = candidatos.find((c) => /TRABALHADOR|EMPREGADO/i.test(c));
+  const dosTrabalhadores = candidatos.find((c) => /TRABALHADOR|EMPREGADO|\bTRAB\b/i.test(c));
   return dosTrabalhadores ?? candidatos[0];
 }
 
