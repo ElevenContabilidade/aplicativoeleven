@@ -58,12 +58,16 @@ export function ConvencaoDetailDialog({ convencao, onClose }: { convencao: Conve
 
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={STATUS_STYLE[status]}>{status}</Badge>
-          {convencao.categoria && <Badge variant="outline">{convencao.categoria}</Badge>}
           <span className="text-xs text-sand-400">
             Vigência {formatDate(convencao.vigenciaInicio)} – {formatDate(convencao.vigenciaFim)}
             {convencao.numeroRegistroMte && ` · Registro MTE ${convencao.numeroRegistroMte}`}
           </span>
         </div>
+        {convencao.categoria && (
+          <p className="text-xs text-sand-600">
+            <span className="font-semibold text-sand-700">Categoria:</span> {convencao.categoria}
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {!!convencao.pisoSalarial && <MetricCard label="Piso salarial" value={formatCurrency(convencao.pisoSalarial)} icon={Wallet} tone="wine" />}
