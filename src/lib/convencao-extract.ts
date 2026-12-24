@@ -137,13 +137,22 @@ function findDataBase(text: string): string | undefined {
  * Confeiteiro...: R$ X; b) Auxiliares...: R$ Y..."). O separador entre a
  * função e o valor varia (":", "," ou nada) — por isso é opcional aqui. Nem
  * toda função tem um valor em R$: "um salário-mínimo vigente" também conta
- * (sem número, mas ainda é informação útil pro dashboard). */
-function extractPisosSalariais(clausulas: ConvencaoClausula[]): ConvencaoPisoSalarial[] {
-  const clausula = clausulas.find((c) => /PISO/i.test(c.titulo) && /SALARI/i.test(c.titulo));
-  if (!clausula) return [];
+ * (sem número, mas ainda é informação útil pro dashboard).
+ *
+ * Busca direto no texto (não na biblioteca de cláusulas já separada) porque
+ * algumas convenções escrevem o título da cláusula sem hífen ("CLÁUSULA
+ * SEGUNDA PISOS" em vez de "CLÁUSULA SEGUNDA - PISOS"), o que o parser de
+ * cláusulas (CLAUSULA_RE, que exige hífen) não reconhece como cláusula
+ * nenhuma — aqui usa só "CLÁUSULA ... PISO" como âncora, sem depender do
+ * hífen, até a próxima cláusula começar. */
+function extractPisosSalariais(text: string): ConvencaoPisoSalarial[] {
+  const idx = text.search(/CL[ÁA]USULA[^.]{0,40}PISO/i);
+  if (idx === -1) return [];
+  const restoDaProxima = text.slice(idx + 10).search(/CL[ÁA]USULA\s+[A-ZÀ-Ú]/i);
+  const corpo = restoDaProxima === -1 ? text.slice(idx, idx + 3000) : text.slice(idx, idx + 10 + restoDaProxima);
   const pisos: ConvencaoPisoSalarial[] = [];
   const re = /\b([a-z])\)\s*([A-ZÀ-Ú][^:;.]+?)\s*[:,]?\s*((?:R\$\s*[\d.,]+)|(?:um sal[áa]rio[- ]m[íi]nimo[^;.]*))/gi;
-  for (const m of clausula.texto.matchAll(re)) {
+  for (const m of corpo.matchAll(re)) {
     const funcao = m[2].trim();
     const valorTexto = m[3].trim();
     const valorMatch = valorTexto.match(/R\$\s*([\d.,]+)/);
@@ -290,14 +299,18 @@ export function extractConvencaoColetiva(rawText: string): ConvencaoExtraida {
   const vigencia = findVigencia(text);
   const abrangencia = findAbrangencia(text);
   const clausulas = extractClausulas(text);
+  const pisosSalariais = extractPisosSalariais(text);
   return {
     sindicato: findSindicato(text),
     categoria: abrangencia.categoria,
     numeroRegistroMte: findNumeroRegistroMte(text),
     vigenciaInicio: vigencia.inicio,
     vigenciaFim: vigencia.fim,
-    pisoSalarial: findPisoSalarial(text),
-    pisosSalariais: extractPisosSalariais(clausulas),
+    // Prefere o menor piso da tabela por função (quando existe) — o
+    // fallback genérico de texto às vezes pega um valor de OUTRA cláusula
+    // (ex: um valor fixo de reajuste) que por coincidência aparece antes.
+    pisoSalarial: pisosSalariais.find((p) => p.valor !== undefined)?.valor ?? findPisoSalarial(text),
+    pisosSalariais,
     abrangencia: abrangencia.abrangencia,
     // Sem "de" no final do âncora — algumas convenções dizem "reajuste
     // salarial MÍNIMO de X%", e a palavra no meio quebrava a busca.
