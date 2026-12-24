@@ -152,15 +152,29 @@ function extractPisosSalariais(text: string): ConvencaoPisoSalarial[] {
   const corpo = restoDaProxima === -1 ? text.slice(idx, idx + 3000) : text.slice(idx, idx + 10 + restoDaProxima);
   const pisos: ConvencaoPisoSalarial[] = [];
   const re = /\b([a-z])\)\s*([A-ZÀ-Ú][^:;.]+?)\s*[:,]?\s*((?:R\$\s*[\d.,]+)|(?:um sal[áa]rio[- ]m[íi]nimo[^;.]*))/gi;
-  for (const m of corpo.matchAll(re)) {
+  const matches = [...corpo.matchAll(re)];
+  for (let i = 0; i < matches.length; i++) {
+    const m = matches[i];
     const funcao = m[2].trim();
-    const valorTexto = m[3].trim();
-    const valorMatch = valorTexto.match(/R\$\s*([\d.,]+)/);
-    pisos.push({
-      funcao,
-      valor: valorMatch ? Number(valorMatch[1].replace(/\./g, "").replace(",", ".")) : undefined,
-      valorTexto,
-    });
+    // Algumas convenções mostram o salário-mínimo de referência ANTES de
+    // calcular o piso de verdade ("= salario mínimo de 2026 = R$ 1.621,00 +
+    // (...) então o valor do piso fica R$ 1.701,00") — o primeiro R$ do item
+    // não é o piso, é só a base do cálculo. Quando aparece "fica R$X" no
+    // item inteiro (até o próximo item começar), esse é o valor certo.
+    const fimItem = matches[i + 1]?.index ?? corpo.length;
+    const itemTexto = corpo.slice(m.index, fimItem);
+    const ficaMatch = itemTexto.match(/fica\s+(?:o\s+)?(?:valor\s+do\s+piso\s+)?R\$\s*([\d.,]+)/i);
+    let valorTexto: string;
+    let valor: number | undefined;
+    if (ficaMatch) {
+      valorTexto = `R$ ${ficaMatch[1]}`;
+      valor = Number(ficaMatch[1].replace(/\./g, "").replace(",", "."));
+    } else {
+      valorTexto = m[3].trim();
+      const valorMatch = valorTexto.match(/R\$\s*([\d.,]+)/);
+      valor = valorMatch ? Number(valorMatch[1].replace(/\./g, "").replace(",", ".")) : undefined;
+    }
+    pisos.push({ funcao, valor, valorTexto });
   }
   return pisos;
 }
