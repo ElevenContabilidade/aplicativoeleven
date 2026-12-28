@@ -63,8 +63,15 @@ function diasAte(dataIso: string): number {
   return Math.round((new Date(`${dataIso}T00:00:00`).getTime() - hoje.getTime()) / 86_400_000);
 }
 
+/** O link wa.me exige o número completo com código do país — sem isso o
+ * WhatsApp tenta abrir como se fosse um nome de usuário (@85994276469) em
+ * vez de um número de telefone, e dá erro. O campo cadastrado em Dados do
+ * Escritório só guarda o número local, então adiciona o 55 do Brasil quando
+ * ele ainda não está lá. */
 function whatsappLink(numero: string): string {
-  return `https://wa.me/${numero.replace(/\D/g, "")}`;
+  const digitos = numero.replace(/\D/g, "");
+  const comCodigoPais = digitos.startsWith("55") ? digitos : `55${digitos}`;
+  return `https://wa.me/${comCodigoPais}`;
 }
 
 export default function ClientPortalPage() {
