@@ -97,6 +97,29 @@ const VENCIMENTO_KEYWORDS = ["pagar este documento até", "pagar até", "data de
 const VALOR_KEYWORDS = ["valor total do documento", "valor total a recolher", "valor total a pagar", "total a pagar", "valor total"];
 const COMPETENCIA_KEYWORDS = ["período de apuração", "competência"];
 
+const TIPO_GUIA_KEYWORDS: { tipo: "DAS" | "GPS" | "DARF"; keywords: string[] }[] = [
+  { tipo: "DAS", keywords: ["simples nacional", "documento de arrecadação do simples"] },
+  { tipo: "GPS", keywords: ["guia da previdência social", "guia da previdencia social"] },
+  { tipo: "DARF", keywords: ["documento de arrecadação de receitas federais", "darf"] },
+];
+
+/** Adivinha o tipo da guia (DARF/GPS/DAS) pelo conteúdo do PDF (mais
+ * confiável) e, na falta disso, pelo nome do arquivo — sempre fica editável
+ * depois, isso é só um ponto de partida pra importação em lote. */
+export function adivinharTipoGuiaFiscal(nomeArquivo: string, texto: string): "DAS" | "GPS" | "DARF" {
+  const lowerTexto = texto.toLowerCase();
+  for (const { tipo, keywords } of TIPO_GUIA_KEYWORDS) {
+    if (keywords.some((k) => lowerTexto.includes(k))) return tipo;
+  }
+
+  const upperNome = nomeArquivo.toUpperCase();
+  for (const { tipo } of TIPO_GUIA_KEYWORDS) {
+    if (new RegExp(`\\b${tipo}\\b`).test(upperNome)) return tipo;
+  }
+
+  return "DAS";
+}
+
 export interface ExtractedGuiaFiscal {
   cnpj?: string;
   competencia?: string; // "YYYY-MM"
