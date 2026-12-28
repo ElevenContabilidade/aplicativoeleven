@@ -201,6 +201,8 @@ import type {
   NotaFiscalMensal,
   FaturamentoMensal,
   GuiaFiscal,
+  ContaFinanceiraCliente,
+  LancamentoFinanceiroCliente,
   RecebimentoParceiroMensal,
   ExtraParceiro,
   PagamentoExtraParceiroMensal,
@@ -275,6 +277,8 @@ interface AppState {
   notasFiscaisMensais: NotaFiscalMensal[];
   faturamentoMensal: FaturamentoMensal[];
   guiasFiscais: GuiaFiscal[];
+  contasFinanceirasCliente: ContaFinanceiraCliente[];
+  lancamentosFinanceirosCliente: LancamentoFinanceiroCliente[];
   recebimentosParceiro: RecebimentoParceiroMensal[];
   extrasParceiro: ExtraParceiro[];
   pagamentosExtrasParceiro: PagamentoExtraParceiroMensal[];
@@ -447,6 +451,12 @@ interface AppState {
   addGuiaFiscal: (guia: GuiaFiscal) => void;
   updateGuiaFiscal: (id: string, patch: Partial<GuiaFiscal>) => void;
   deleteGuiaFiscal: (id: string) => void;
+  addContaFinanceiraCliente: (conta: ContaFinanceiraCliente) => void;
+  updateContaFinanceiraCliente: (id: string, patch: Partial<Pick<ContaFinanceiraCliente, "nome" | "saldoInicial">>) => void;
+  deleteContaFinanceiraCliente: (id: string) => void;
+  addLancamentoFinanceiroCliente: (lancamento: LancamentoFinanceiroCliente) => void;
+  updateLancamentoFinanceiroCliente: (id: string, patch: Partial<LancamentoFinanceiroCliente>) => void;
+  deleteLancamentoFinanceiroCliente: (id: string) => void;
   updateRecebimentoParceiro: (
     clienteId: string,
     competencia: string,
@@ -472,6 +482,8 @@ interface AppState {
   setNotasFiscaisMensaisFromSupabase: (notas: NotaFiscalMensal[]) => void;
   setFaturamentoMensalFromSupabase: (faturamentoMensal: FaturamentoMensal[]) => void;
   setGuiasFiscaisFromSupabase: (guiasFiscais: GuiaFiscal[]) => void;
+  setContasFinanceirasClienteFromSupabase: (contas: ContaFinanceiraCliente[]) => void;
+  setLancamentosFinanceirosClienteFromSupabase: (lancamentos: LancamentoFinanceiroCliente[]) => void;
   setRecebimentosParceiroFromSupabase: (recebimentos: RecebimentoParceiroMensal[]) => void;
   setExtrasParceiroFromSupabase: (extras: ExtraParceiro[]) => void;
   setPagamentosExtrasParceiroFromSupabase: (pagamentos: PagamentoExtraParceiroMensal[]) => void;
@@ -619,6 +631,8 @@ const initial = {
   notasFiscaisMensais: [] as NotaFiscalMensal[],
   faturamentoMensal: [] as FaturamentoMensal[],
   guiasFiscais: [] as GuiaFiscal[],
+  contasFinanceirasCliente: [] as ContaFinanceiraCliente[],
+  lancamentosFinanceirosCliente: [] as LancamentoFinanceiroCliente[],
   recebimentosParceiro: [] as RecebimentoParceiroMensal[],
   extrasParceiro: [] as ExtraParceiro[],
   pagamentosExtrasParceiro: [] as PagamentoExtraParceiroMensal[],
@@ -1650,6 +1664,8 @@ export const useAppStore = create<AppState>()(
       setNotasFiscaisMensaisFromSupabase: (notasFiscaisMensais) => set({ notasFiscaisMensais }),
       setFaturamentoMensalFromSupabase: (faturamentoMensal) => set({ faturamentoMensal }),
       setGuiasFiscaisFromSupabase: (guiasFiscais) => set({ guiasFiscais }),
+      setContasFinanceirasClienteFromSupabase: (contasFinanceirasCliente) => set({ contasFinanceirasCliente }),
+      setLancamentosFinanceirosClienteFromSupabase: (lancamentosFinanceirosCliente) => set({ lancamentosFinanceirosCliente }),
       setRecebimentosParceiroFromSupabase: (recebimentosParceiro) => set({ recebimentosParceiro }),
       setExtrasParceiroFromSupabase: (extrasParceiro) => set({ extrasParceiro }),
       setPagamentosExtrasParceiroFromSupabase: (pagamentosExtrasParceiro) => set({ pagamentosExtrasParceiro }),
@@ -1927,6 +1943,40 @@ export const useAppStore = create<AppState>()(
         if (guia) logAuditoria("Guia fiscal excluída", "Guias Fiscais", `${guia.tipo} — ${guia.competencia}`);
       },
 
+      addContaFinanceiraCliente: (conta) => {
+        set((s) => ({ contasFinanceirasCliente: [...s.contasFinanceirasCliente, conta] }));
+        pushFinanceiro("contasFinanceirasCliente", conta.id, conta.clienteId, conta);
+      },
+      updateContaFinanceiraCliente: (id, patch) => {
+        set((s) => ({ contasFinanceirasCliente: s.contasFinanceirasCliente.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
+        const item = useAppStore.getState().contasFinanceirasCliente.find((c) => c.id === id);
+        if (item) pushFinanceiro("contasFinanceirasCliente", id, item.clienteId, item);
+      },
+      deleteContaFinanceiraCliente: (id) => {
+        const lancamentosDaConta = useAppStore.getState().lancamentosFinanceirosCliente.filter((l) => l.contaId === id);
+        set((s) => ({
+          contasFinanceirasCliente: s.contasFinanceirasCliente.filter((c) => c.id !== id),
+          lancamentosFinanceirosCliente: s.lancamentosFinanceirosCliente.filter((l) => l.contaId !== id),
+        }));
+        deleteFinanceiro("contasFinanceirasCliente", id);
+        for (const l of lancamentosDaConta) deleteFinanceiro("lancamentosFinanceirosCliente", l.id);
+      },
+      addLancamentoFinanceiroCliente: (lancamento) => {
+        set((s) => ({ lancamentosFinanceirosCliente: [...s.lancamentosFinanceirosCliente, lancamento] }));
+        pushFinanceiro("lancamentosFinanceirosCliente", lancamento.id, lancamento.clienteId, lancamento);
+      },
+      updateLancamentoFinanceiroCliente: (id, patch) => {
+        set((s) => ({
+          lancamentosFinanceirosCliente: s.lancamentosFinanceirosCliente.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+        }));
+        const item = useAppStore.getState().lancamentosFinanceirosCliente.find((l) => l.id === id);
+        if (item) pushFinanceiro("lancamentosFinanceirosCliente", id, item.clienteId, item);
+      },
+      deleteLancamentoFinanceiroCliente: (id) => {
+        set((s) => ({ lancamentosFinanceirosCliente: s.lancamentosFinanceirosCliente.filter((l) => l.id !== id) }));
+        deleteFinanceiro("lancamentosFinanceirosCliente", id);
+      },
+
       updateRecebimentoParceiro: (clienteId, competencia, patch) => {
         const id = `parc-${clienteId}-${competencia}`;
         set((s) => {
@@ -2163,6 +2213,8 @@ export const useAppStore = create<AppState>()(
           notasFiscaisMensais,
           faturamentoMensal,
           guiasFiscais,
+          contasFinanceirasCliente,
+          lancamentosFinanceirosCliente,
           recebimentosParceiro,
           extrasParceiro,
           pagamentosExtrasParceiro,

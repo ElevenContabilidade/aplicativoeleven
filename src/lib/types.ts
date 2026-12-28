@@ -1169,6 +1169,47 @@ export interface GuiaFiscal {
   dataPagamento?: string;
 }
 
+/** Conta/carteira que o PRÓPRIO cliente cria no Portal pra organizar a
+ * gestão financeira da empresa dele (ex.: "Conta PJ", "Caixinha", "Cartão") —
+ * não tem relação com o financeiro da Eleven (honorários/guias/boletos). */
+export interface ContaFinanceiraCliente {
+  id: string;
+  clienteId: string;
+  nome: string;
+  saldoInicial: number;
+  criadoEm: string;
+}
+
+export const TIPOS_LANCAMENTO_FINANCEIRO_CLIENTE = ["Entrada", "Saída"] as const;
+export type TipoLancamentoFinanceiroCliente = (typeof TIPOS_LANCAMENTO_FINANCEIRO_CLIENTE)[number];
+
+export const CATEGORIAS_LANCAMENTO_CLIENTE_SUGERIDAS = [
+  "Vendas",
+  "Serviços prestados",
+  "Fornecedores",
+  "Folha de pagamento",
+  "Impostos e taxas",
+  "Aluguel",
+  "Energia/Água/Internet",
+  "Marketing",
+  "Transporte",
+  "Outros",
+];
+
+/** Lançamento manual que o cliente registra em uma de suas contas, pra
+ * acompanhar entradas e saídas da própria empresa dentro do Portal. */
+export interface LancamentoFinanceiroCliente {
+  id: string;
+  clienteId: string;
+  contaId: string;
+  data: string; // "YYYY-MM-DD"
+  descricao: string;
+  categoria: string;
+  tipo: TipoLancamentoFinanceiroCliente;
+  valor: number;
+  criadoEm: string;
+}
+
 // ---------- Recebimentos de parceiros ----------
 
 export type StatusPagamentoParceiro = "Pago" | "Em aberto";

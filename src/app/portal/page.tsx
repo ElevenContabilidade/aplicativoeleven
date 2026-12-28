@@ -26,6 +26,10 @@ import {
   Inbox,
   X,
   Search,
+  PiggyBank,
+  Plus,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { EleveLogo } from "@/components/brand/logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,7 +47,8 @@ import { FaturamentoDashboardCard } from "@/components/portal/faturamento-dashbo
 import { GuiasFiscaisCard } from "@/components/portal/guias-fiscais-card";
 import { teamName } from "@/lib/team-lookup";
 import { resolveBoletoLedger } from "@/lib/boleto";
-import type { DocumentoCategoria, GuiaFiscal } from "@/lib/types";
+import type { DocumentoCategoria, GuiaFiscal, LancamentoFinanceiroCliente, TipoLancamentoFinanceiroCliente } from "@/lib/types";
+import { CATEGORIAS_LANCAMENTO_CLIENTE_SUGERIDAS } from "@/lib/types";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 const JANELA_ALERTA_DIAS = 30;
@@ -116,6 +121,13 @@ export default function ClientPortalPage() {
   const faturamentoMensal = useAppStore((s) => s.faturamentoMensal);
   const guiasFiscais = useAppStore((s) => s.guiasFiscais);
   const dadosEscritorio = useAppStore((s) => s.dadosEscritorio);
+  const contasFinanceirasCliente = useAppStore((s) => s.contasFinanceirasCliente);
+  const lancamentosFinanceirosCliente = useAppStore((s) => s.lancamentosFinanceirosCliente);
+  const addContaFinanceiraCliente = useAppStore((s) => s.addContaFinanceiraCliente);
+  const deleteContaFinanceiraCliente = useAppStore((s) => s.deleteContaFinanceiraCliente);
+  const addLancamentoFinanceiroCliente = useAppStore((s) => s.addLancamentoFinanceiroCliente);
+  const updateLancamentoFinanceiroCliente = useAppStore((s) => s.updateLancamentoFinanceiroCliente);
+  const deleteLancamentoFinanceiroCliente = useAppStore((s) => s.deleteLancamentoFinanceiroCliente);
   const [filtroCategoria, setFiltroCategoria] = useState<DocumentoCategoria | "Todos">("Todos");
   const [activeTab, setActiveTab] = useState<PortalTab>("inicio");
   const [comeceAqui, setComeceAqui] = useState(false);
@@ -125,6 +137,18 @@ export default function ClientPortalPage() {
   const [filtroEnviar, setFiltroEnviar] = useState<"Todos" | "Pendentes" | "Concluídos">("Todos");
   const [buscaPagar, setBuscaPagar] = useState("");
   const [filtroPagar, setFiltroPagar] = useState<"Todos" | "Em aberto" | "Vencidos" | "Pagos">("Todos");
+  const [gestaoAberta, setGestaoAberta] = useState(false);
+  const [contaFiltro, setContaFiltro] = useState<string>("todas");
+  const [novaContaAberta, setNovaContaAberta] = useState(false);
+  const [novaContaNome, setNovaContaNome] = useState("");
+  const [formLancamentoAberto, setFormLancamentoAberto] = useState(false);
+  const [editandoLancamentoId, setEditandoLancamentoId] = useState<string | null>(null);
+  const [formTipo, setFormTipo] = useState<TipoLancamentoFinanceiroCliente>("Entrada");
+  const [formData, setFormData] = useState("");
+  const [formDescricao, setFormDescricao] = useState("");
+  const [formCategoria, setFormCategoria] = useState("");
+  const [formValor, setFormValor] = useState("");
+  const [formContaId, setFormContaId] = useState("");
 
   useEffect(() => {
     if (hasHydrated && (!isAuthenticated || kind !== "cliente")) router.replace("/login");
@@ -151,7 +175,10 @@ export default function ClientPortalPage() {
   const myLicencas = licencas.filter((l) => l.clienteId === client.id);
   const myFaturamento = faturamentoMensal.filter((f) => f.clienteId === client.id);
   const myGuiasFiscais = guiasFiscais.filter((g) => g.clienteId === client.id);
+  const myContas = contasFinanceirasCliente.filter((c) => c.clienteId === client.id);
+  const myLancamentos = lancamentosFinanceirosCliente.filter((l) => l.clienteId === client.id);
   const clienteNome = client.dados.razaoSocial;
+  const clienteId = client.id;
 
   // Honorários lançados manualmente + boletos emitidos em Boletos — assim que
   // qualquer um deles é marcado como pago, aparece aqui automaticamente,
@@ -235,6 +262,89 @@ export default function ClientPortalPage() {
     })
     .filter((g) => g.tipo.toLowerCase().includes(buscaPagar.trim().toLowerCase()));
   const pagarAgrupadas = agruparPorMes(pagarFiltradas, (g) => g.competencia);
+
+  // "Minha gestão financeira" — contas/carteiras e lançamentos que o PRÓPRIO
+  // cliente cadastra pra organizar a empresa dele; não tem relação com o
+  // financeiro da Eleven (honorários/guias/boletos).
+  function saldoConta(contaId: string): number {
+    const conta = myContas.find((c) => c.id === contaId);
+    if (!conta) return 0;
+    const soma = myLancamentos
+      .filter((l) => l.contaId === contaId)
+      .reduce((s, l) => s + (l.tipo === "Entrada" ? l.valor : -l.valor), 0);
+    return conta.saldoInicial + soma;
+  }
+  const saldoTotalGestao = myContas.reduce((s, c) => s + saldoConta(c.id), 0);
+  const lancamentosFiltradosGestao = myLancamentos
+    .filter((l) => contaFiltro === "todas" || l.contaId === contaFiltro)
+    .sort((a, b) => b.data.localeCompare(a.data));
+  const lancamentosAgrupadosGestao = agruparPorMes(lancamentosFiltradosGestao, (l) => l.data);
+  const categoriasSugeridas = [...new Set([...CATEGORIAS_LANCAMENTO_CLIENTE_SUGERIDAS, ...myLancamentos.map((l) => l.categoria)])];
+
+  function abrirNovoLancamento() {
+    setEditandoLancamentoId(null);
+    setFormTipo("Entrada");
+    setFormData(hojeIso);
+    setFormDescricao("");
+    setFormCategoria("");
+    setFormValor("");
+    setFormContaId(contaFiltro !== "todas" ? contaFiltro : (myContas[0]?.id ?? ""));
+    setFormLancamentoAberto(true);
+  }
+
+  function abrirEdicaoLancamento(l: LancamentoFinanceiroCliente) {
+    setEditandoLancamentoId(l.id);
+    setFormTipo(l.tipo);
+    setFormData(l.data);
+    setFormDescricao(l.descricao);
+    setFormCategoria(l.categoria);
+    setFormValor(String(l.valor));
+    setFormContaId(l.contaId);
+    setFormLancamentoAberto(true);
+  }
+
+  function salvarLancamento() {
+    const valorNum = Number(formValor.replace(/\./g, "").replace(",", "."));
+    if (!formDescricao.trim() || !formContaId || !formData || !(valorNum > 0)) return;
+    if (editandoLancamentoId) {
+      updateLancamentoFinanceiroCliente(editandoLancamentoId, {
+        tipo: formTipo,
+        data: formData,
+        descricao: formDescricao.trim(),
+        categoria: formCategoria.trim() || "Outros",
+        valor: valorNum,
+        contaId: formContaId,
+      });
+    } else {
+      addLancamentoFinanceiroCliente({
+        id: `lanc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        clienteId,
+        contaId: formContaId,
+        data: formData,
+        descricao: formDescricao.trim(),
+        categoria: formCategoria.trim() || "Outros",
+        tipo: formTipo,
+        valor: valorNum,
+        criadoEm: new Date().toISOString(),
+      });
+    }
+    setFormLancamentoAberto(false);
+  }
+
+  function criarConta() {
+    if (!novaContaNome.trim()) return;
+    const id = `conta-${Date.now()}`;
+    addContaFinanceiraCliente({ id, clienteId, nome: novaContaNome.trim(), saldoInicial: 0, criadoEm: new Date().toISOString() });
+    setNovaContaNome("");
+    setNovaContaAberta(false);
+    setContaFiltro(id);
+  }
+
+  function excluirConta(id: string) {
+    if (!confirm("Excluir esta conta e todos os lançamentos dela? Essa ação não pode ser desfeita.")) return;
+    deleteContaFinanceiraCliente(id);
+    if (contaFiltro === id) setContaFiltro("todas");
+  }
 
   return (
     <div className="min-h-screen bg-sand-50 pb-24">
@@ -355,6 +465,12 @@ export default function ClientPortalPage() {
             />
 
             <div className="grid grid-cols-2 gap-3">
+              <PortalHomeCard
+                icon={PiggyBank}
+                title="Minha gestão financeira"
+                subtitle={myContas.length > 0 ? `Saldo: ${formatCurrency(saldoTotalGestao)}` : "Organize as finanças da sua empresa"}
+                onClick={() => setGestaoAberta(true)}
+              />
               <PortalHomeCard
                 icon={LayoutDashboard}
                 title="Painel do mês"
@@ -731,6 +847,197 @@ export default function ClientPortalPage() {
             </div>
           ))}
           {pagarAgrupadas.length === 0 && <p className="py-8 text-center text-sm text-sand-400">Nenhuma guia encontrada.</p>}
+        </div>
+      </PortalSheet>
+
+      <PortalSheet open={gestaoAberta} onClose={() => setGestaoAberta(false)} icon={PiggyBank} title="Minha gestão financeira">
+        <div className="space-y-4">
+          <div className="rounded-xl border border-sand-200 bg-sand-50 p-3.5">
+            <p className="text-[11px] text-sand-500">Saldo total</p>
+            <p className="mt-0.5 text-xl font-bold text-sand-900">{formatCurrency(saldoTotalGestao)}</p>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setContaFiltro("todas")}
+              className={cn(
+                "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                contaFiltro === "todas" ? "border-wine-600 bg-wine-700 text-cream-50" : "border-sand-300 bg-white text-sand-600 hover:bg-sand-100"
+              )}
+            >
+              Todas
+            </button>
+            {myContas.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setContaFiltro(c.id)}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                  contaFiltro === c.id ? "border-wine-600 bg-wine-700 text-cream-50" : "border-sand-300 bg-white text-sand-600 hover:bg-sand-100"
+                )}
+              >
+                {c.nome}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setNovaContaAberta((v) => !v)}
+              className="flex items-center gap-1 rounded-full border border-dashed border-sand-300 px-2.5 py-1 text-[11px] font-medium text-sand-500 hover:bg-sand-100"
+            >
+              <Plus className="size-3" /> Nova conta
+            </button>
+          </div>
+
+          {novaContaAberta && (
+            <div className="flex items-center gap-2 rounded-lg border border-sand-200 bg-white p-2">
+              <input
+                value={novaContaNome}
+                onChange={(e) => setNovaContaNome(e.target.value)}
+                placeholder="Nome da conta (ex: Conta PJ, Caixinha)"
+                className="w-full bg-transparent px-1 text-sm text-sand-800 outline-none placeholder:text-sand-400"
+              />
+              <Button size="sm" onClick={criarConta}>Criar</Button>
+            </div>
+          )}
+
+          {contaFiltro !== "todas" && myContas.some((c) => c.id === contaFiltro) && (
+            <div className="flex items-center justify-between rounded-lg bg-wine-50/60 px-3 py-2 text-xs text-sand-700">
+              <span>
+                Saldo desta conta: <strong className="text-sand-900">{formatCurrency(saldoConta(contaFiltro))}</strong>
+              </span>
+              <button type="button" onClick={() => excluirConta(contaFiltro)} className="flex items-center gap-1 text-status-danger hover:underline">
+                <Trash2 className="size-3" /> Excluir conta
+              </button>
+            </div>
+          )}
+
+          {myContas.length === 0 ? (
+            <p className="py-8 text-center text-sm text-sand-400">Crie uma conta acima pra começar a organizar a gestão financeira da sua empresa.</p>
+          ) : (
+            <>
+              <Button size="sm" variant="outline" className="w-full" onClick={abrirNovoLancamento}>
+                <Plus className="size-3.5" /> Novo lançamento
+              </Button>
+
+              {formLancamentoAberto && (
+                <div className="space-y-2.5 rounded-xl border border-wine-200 bg-wine-50/30 p-3.5">
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFormTipo("Entrada")}
+                      className={cn(
+                        "flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                        formTipo === "Entrada" ? "border-status-success bg-status-success/10 text-status-success" : "border-sand-200 bg-white text-sand-500"
+                      )}
+                    >
+                      Entrada
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormTipo("Saída")}
+                      className={cn(
+                        "flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                        formTipo === "Saída" ? "border-status-danger bg-status-danger/10 text-status-danger" : "border-sand-200 bg-white text-sand-500"
+                      )}
+                    >
+                      Saída
+                    </button>
+                  </div>
+                  <input
+                    value={formDescricao}
+                    onChange={(e) => setFormDescricao(e.target.value)}
+                    placeholder="Descrição"
+                    className="w-full rounded-lg border border-sand-200 bg-white px-3 py-2 text-sm text-sand-800 outline-none placeholder:text-sand-400"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={formValor}
+                      onChange={(e) => setFormValor(e.target.value)}
+                      placeholder="Valor"
+                      className="w-full rounded-lg border border-sand-200 bg-white px-3 py-2 text-sm text-sand-800 outline-none placeholder:text-sand-400"
+                    />
+                    <input
+                      type="date"
+                      value={formData}
+                      onChange={(e) => setFormData(e.target.value)}
+                      className="w-full rounded-lg border border-sand-200 bg-white px-3 py-2 text-sm text-sand-800 outline-none"
+                    />
+                  </div>
+                  <input
+                    list="categorias-gestao-financeira"
+                    value={formCategoria}
+                    onChange={(e) => setFormCategoria(e.target.value)}
+                    placeholder="Categoria (ex: Vendas, Fornecedores)"
+                    className="w-full rounded-lg border border-sand-200 bg-white px-3 py-2 text-sm text-sand-800 outline-none placeholder:text-sand-400"
+                  />
+                  <datalist id="categorias-gestao-financeira">
+                    {categoriasSugeridas.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                  <select
+                    value={formContaId}
+                    onChange={(e) => setFormContaId(e.target.value)}
+                    className="w-full rounded-lg border border-sand-200 bg-white px-3 py-2 text-sm text-sand-800 outline-none"
+                  >
+                    {myContas.map((c) => (
+                      <option key={c.id} value={c.id}>{c.nome}</option>
+                    ))}
+                  </select>
+                  <div className="flex gap-2 pt-1">
+                    <Button size="sm" className="flex-1" onClick={salvarLancamento}>Salvar</Button>
+                    <Button size="sm" variant="ghost" className="flex-1" onClick={() => setFormLancamentoAberto(false)}>Cancelar</Button>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-4">
+                {lancamentosAgrupadosGestao.map(([mes, itens]) => (
+                  <div key={mes}>
+                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-sand-400">{mes}</p>
+                    <div className="space-y-2">
+                      {itens.map((l) => (
+                        <div key={l.id} className="rounded-xl border border-sand-200 bg-white p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate text-sm font-medium text-sand-900">{l.descricao}</p>
+                            <p className={cn("shrink-0 text-sm font-semibold", l.tipo === "Entrada" ? "text-status-success" : "text-status-danger")}>
+                              {l.tipo === "Entrada" ? "+" : "−"} {formatCurrency(l.valor)}
+                            </p>
+                          </div>
+                          <div className="mt-1 flex items-center justify-between gap-2">
+                            <p className="truncate text-xs text-sand-500">
+                              {formatDate(l.data)} · {l.categoria} · {myContas.find((c) => c.id === l.contaId)?.nome ?? "—"}
+                            </p>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => abrirEdicaoLancamento(l)}
+                                className="flex size-6 items-center justify-center rounded text-sand-400 hover:bg-sand-100 hover:text-sand-700"
+                              >
+                                <Pencil className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteLancamentoFinanceiroCliente(l.id)}
+                                className="flex size-6 items-center justify-center rounded text-sand-400 hover:bg-sand-100 hover:text-status-danger"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {lancamentosAgrupadosGestao.length === 0 && <p className="py-8 text-center text-sm text-sand-400">Nenhum lançamento ainda.</p>}
+              </div>
+            </>
+          )}
         </div>
       </PortalSheet>
     </div>

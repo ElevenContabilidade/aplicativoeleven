@@ -12,6 +12,8 @@ import type {
   NotaFiscalMensal,
   FaturamentoMensal,
   GuiaFiscal,
+  ContaFinanceiraCliente,
+  LancamentoFinanceiroCliente,
   RecebimentoParceiroMensal,
   ExtraParceiro,
   PagamentoExtraParceiroMensal,
@@ -68,6 +70,8 @@ export function useSupabaseFinanceiroSync(active: boolean) {
   const setNotasFiscaisMensaisFromSupabase = useAppStore((s) => s.setNotasFiscaisMensaisFromSupabase);
   const setFaturamentoMensalFromSupabase = useAppStore((s) => s.setFaturamentoMensalFromSupabase);
   const setGuiasFiscaisFromSupabase = useAppStore((s) => s.setGuiasFiscaisFromSupabase);
+  const setContasFinanceirasClienteFromSupabase = useAppStore((s) => s.setContasFinanceirasClienteFromSupabase);
+  const setLancamentosFinanceirosClienteFromSupabase = useAppStore((s) => s.setLancamentosFinanceirosClienteFromSupabase);
   const setRecebimentosParceiroFromSupabase = useAppStore((s) => s.setRecebimentosParceiroFromSupabase);
   const setExtrasParceiroFromSupabase = useAppStore((s) => s.setExtrasParceiroFromSupabase);
   const setPagamentosExtrasParceiroFromSupabase = useAppStore((s) => s.setPagamentosExtrasParceiroFromSupabase);
@@ -155,6 +159,8 @@ export function useSupabaseFinanceiroSync(active: boolean) {
       setNotasFiscaisMensaisFromSupabase(porTipo<NotaFiscalMensal>("notasFiscaisMensais"));
       setFaturamentoMensalFromSupabase(porTipo<FaturamentoMensal>("faturamentoMensal"));
       setGuiasFiscaisFromSupabase(porTipo<GuiaFiscal>("guiasFiscais"));
+      setContasFinanceirasClienteFromSupabase(porTipo<ContaFinanceiraCliente>("contasFinanceirasCliente"));
+      setLancamentosFinanceirosClienteFromSupabase(porTipo<LancamentoFinanceiroCliente>("lancamentosFinanceirosCliente"));
       setRecebimentosParceiroFromSupabase(porTipo<RecebimentoParceiroMensal>("recebimentosParceiro"));
       setExtrasParceiroFromSupabase(porTipo<ExtraParceiro>("extrasParceiro"));
       setPagamentosExtrasParceiroFromSupabase(porTipo<PagamentoExtraParceiroMensal>("pagamentosExtrasParceiro"));
@@ -253,6 +259,8 @@ export function useSupabaseFinanceiroSync(active: boolean) {
     setNotasFiscaisMensaisFromSupabase,
     setFaturamentoMensalFromSupabase,
     setGuiasFiscaisFromSupabase,
+    setContasFinanceirasClienteFromSupabase,
+    setLancamentosFinanceirosClienteFromSupabase,
     setRecebimentosParceiroFromSupabase,
     setExtrasParceiroFromSupabase,
     setPagamentosExtrasParceiroFromSupabase,
