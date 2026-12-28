@@ -29,7 +29,6 @@ import { EleveLogo } from "@/components/brand/logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { useAppStore } from "@/lib/store/app-store";
 import { useSupabaseDocumentosSync } from "@/lib/supabase/use-documentos-sync";
@@ -394,21 +393,16 @@ export default function ClientPortalPage() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2"><BadgeCheck className="size-4 text-wine-600" /> Licenças e vencimentos</CardTitle>
                 </CardHeader>
-                <CardContent className="pt-4">
-                  <Table>
-                    <TableHeader>
-                      <TableRow><TableHead>Licença</TableHead><TableHead>Vencimento</TableHead><TableHead>Status</TableHead></TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {myLicencas.map((l) => (
-                        <TableRow key={l.id}>
-                          <TableCell className="font-medium">{l.nome}</TableCell>
-                          <TableCell>{formatDate(l.dataVencimento)}</TableCell>
-                          <TableCell><StatusBadge status={l.status} /></TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                <CardContent className="space-y-2 pt-4">
+                  {myLicencas.map((l) => (
+                    <div key={l.id} className="rounded-lg border border-sand-200 px-3 py-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-sand-900">{l.nome}</span>
+                        <StatusBadge status={l.status} />
+                      </div>
+                      <p className="mt-1 text-sand-500">Vence {formatDate(l.dataVencimento)}</p>
+                    </div>
+                  ))}
                 </CardContent>
               </Card>
             )}
@@ -420,25 +414,21 @@ export default function ClientPortalPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><FileBadge className="size-4 text-wine-600" /> Notas fiscais emitidas</CardTitle>
             </CardHeader>
-            <CardContent className="pt-4">
-              <Table>
-                <TableHeader>
-                  <TableRow><TableHead>Competência</TableHead><TableHead>Nº da nota</TableHead><TableHead>Valor</TableHead><TableHead>Status</TableHead></TableRow>
-                </TableHeader>
-                <TableBody>
-                  {myNotasFiscais.map((n) => (
-                    <TableRow key={n.id}>
-                      <TableCell className="font-medium">{n.competencia}</TableCell>
-                      <TableCell>{n.numeroNota ?? "—"}</TableCell>
-                      <TableCell>{n.valor ? formatCurrency(n.valor) : formatCurrency(client.financeiro.valorMensal)}</TableCell>
-                      <TableCell><StatusBadge status={n.status} /></TableCell>
-                    </TableRow>
-                  ))}
-                  {myNotasFiscais.length === 0 && (
-                    <TableRow><TableCell colSpan={4} className="py-6 text-center text-sand-400">Nenhuma nota fiscal emitida ainda.</TableCell></TableRow>
-                  )}
-                </TableBody>
-              </Table>
+            <CardContent className="space-y-2 pt-4">
+              {myNotasFiscais.map((n) => (
+                <div key={n.id} className="rounded-lg border border-sand-200 px-3 py-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-sand-900">{n.competencia}</span>
+                    <StatusBadge status={n.status} />
+                  </div>
+                  <p className="mt-1 text-sand-500">
+                    Nº {n.numeroNota ?? "—"} · {formatCurrency(n.valor ? n.valor : client.financeiro.valorMensal)}
+                  </p>
+                </div>
+              ))}
+              {myNotasFiscais.length === 0 && (
+                <p className="py-6 text-center text-xs text-sand-400">Nenhuma nota fiscal emitida ainda.</p>
+              )}
             </CardContent>
           </Card>
         )}
@@ -453,25 +443,21 @@ export default function ClientPortalPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><ClipboardList className="size-4 text-wine-600" /> Obrigações</CardTitle>
               </CardHeader>
-              <CardContent className="pt-4">
-                <Table>
-                  <TableHeader>
-                    <TableRow><TableHead>Tipo</TableHead><TableHead>Competência</TableHead><TableHead>Vencimento</TableHead><TableHead>Status</TableHead></TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {myObligations.map((o) => (
-                      <TableRow key={o.id}>
-                        <TableCell className="font-medium">{o.tipo}</TableCell>
-                        <TableCell>{o.competencia}</TableCell>
-                        <TableCell>{formatDate(o.vencimento)}</TableCell>
-                        <TableCell><StatusBadge status={o.status} /></TableCell>
-                      </TableRow>
-                    ))}
-                    {myObligations.length === 0 && (
-                      <TableRow><TableCell colSpan={4} className="py-6 text-center text-sand-400">Nenhuma obrigação no momento.</TableCell></TableRow>
-                    )}
-                  </TableBody>
-                </Table>
+              <CardContent className="space-y-2 pt-4">
+                {myObligations.map((o) => (
+                  <div key={o.id} className="rounded-lg border border-sand-200 px-3 py-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-sand-900">{o.tipo}</span>
+                      <StatusBadge status={o.status} />
+                    </div>
+                    <p className="mt-1 text-sand-500">
+                      Competência {o.competencia} · Vence {formatDate(o.vencimento)}
+                    </p>
+                  </div>
+                ))}
+                {myObligations.length === 0 && (
+                  <p className="py-6 text-center text-xs text-sand-400">Nenhuma obrigação no momento.</p>
+                )}
               </CardContent>
             </Card>
 
@@ -479,25 +465,21 @@ export default function ClientPortalPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Receipt className="size-4 text-wine-600" /> Financeiro</CardTitle>
               </CardHeader>
-              <CardContent className="pt-4">
-                <Table>
-                  <TableHeader>
-                    <TableRow><TableHead>Competência</TableHead><TableHead>Valor</TableHead><TableHead>Vencimento</TableHead><TableHead>Status</TableHead></TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {honorarios.map((h) => (
-                      <TableRow key={h.key}>
-                        <TableCell className="font-medium">{h.competencia}</TableCell>
-                        <TableCell>{formatCurrency(h.valor)}</TableCell>
-                        <TableCell>{formatDate(h.vencimento)}</TableCell>
-                        <TableCell><StatusBadge status={h.status} /></TableCell>
-                      </TableRow>
-                    ))}
-                    {honorarios.length === 0 && (
-                      <TableRow><TableCell colSpan={4} className="py-6 text-center text-sand-400">Sem histórico financeiro.</TableCell></TableRow>
-                    )}
-                  </TableBody>
-                </Table>
+              <CardContent className="space-y-2 pt-4">
+                {honorarios.map((h) => (
+                  <div key={h.key} className="rounded-lg border border-sand-200 px-3 py-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-sand-900">{h.competencia}</span>
+                      <StatusBadge status={h.status} />
+                    </div>
+                    <p className="mt-1 text-sand-500">
+                      {formatCurrency(h.valor)} · Vence {formatDate(h.vencimento)}
+                    </p>
+                  </div>
+                ))}
+                {honorarios.length === 0 && (
+                  <p className="py-6 text-center text-xs text-sand-400">Sem histórico financeiro.</p>
+                )}
               </CardContent>
             </Card>
 
