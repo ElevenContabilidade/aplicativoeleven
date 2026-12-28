@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
-import { Eye, RotateCcw, CheckCircle2, Trash2, Receipt, Clock, AlertTriangle, CircleDollarSign } from "lucide-react";
+import { Eye, RotateCcw, CheckCircle2, Trash2, Receipt, Clock, AlertTriangle, CircleDollarSign, Calculator } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -11,6 +11,7 @@ import { MetricCard } from "@/components/dashboard/metric-card";
 import { useAppStore } from "@/lib/store/app-store";
 import { TIPOS_GUIA_FISCAL, type TipoGuiaFiscal } from "@/lib/types";
 import { statusGuiaFiscal, type StatusGuiaFiscal } from "@/lib/guia-fiscal-status";
+import { recalcularGuiaFiscal, type RecalculoGuia } from "@/lib/guia-fiscal-recalculo";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 const HOJE = new Date().toISOString().slice(0, 10);
@@ -27,6 +28,7 @@ export function GuiasFiscaisControl() {
   const [busca, setBusca] = useState("");
   const [filtroTipo, setFiltroTipo] = useState<TipoGuiaFiscal | "Todos">("Todos");
   const [filtroStatus, setFiltroStatus] = useState<StatusGuiaFiscal | "Todos">("Todos");
+  const [recalculos, setRecalculos] = useState<Record<string, RecalculoGuia>>({});
 
   const linhas = guiasFiscais
     .map((guia) => ({ guia, cliente: clients.find((c) => c.id === guia.clienteId) }))
@@ -101,8 +103,10 @@ export function GuiasFiscaisControl() {
             <TableBody>
               {linhas.map(({ guia, cliente }) => {
                 const status = statusGuiaFiscal(guia, HOJE);
+                const recalculo = recalculos[guia.id];
                 return (
-                  <TableRow key={guia.id}>
+                  <Fragment key={guia.id}>
+                  <TableRow>
                     <TableCell>
                       {cliente ? (
                         <Link href={`/clientes/${cliente.id}`} className="font-medium text-wine-700 hover:underline">
@@ -161,6 +165,16 @@ export function GuiasFiscaisControl() {
                             <Eye className="size-3.5" />
                           </a>
                         )}
+                        {status === "Vencido" && !guia.paga && (
+                          <button
+                            type="button"
+                            onClick={() => setRecalculos((r) => ({ ...r, [guia.id]: recalcularGuiaFiscal(guia.valorOriginal, guia.vencimento) }))}
+                            title="Recalcular com multa de mora"
+                            className="flex size-7 items-center justify-center rounded-md text-sand-400 hover:bg-status-warning-bg hover:text-status-warning"
+                          >
+                            <Calculator className="size-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => togglePaga(guia.id, guia.paga)}
@@ -180,6 +194,16 @@ export function GuiasFiscaisControl() {
                       </div>
                     </TableCell>
                   </TableRow>
+                  {recalculo && (
+                    <TableRow>
+                      <TableCell colSpan={8} className="bg-status-warning-bg/40 text-xs text-status-warning">
+                        {recalculo.diasAtraso} dia{recalculo.diasAtraso === 1 ? "" : "s"} de atraso — multa de mora de{" "}
+                        {recalculo.percentualMulta.toFixed(2)}% ({formatCurrency(recalculo.valorMulta)}). Valor atualizado:{" "}
+                        <strong>{formatCurrency(recalculo.valorAtualizado)}</strong>.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  </Fragment>
                 );
               })}
             </TableBody>

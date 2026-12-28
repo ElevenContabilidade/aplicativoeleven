@@ -47,6 +47,22 @@ function currencyNear(text: string, keywords: string[], window = 120): number | 
   return match ? parseBRLNumber(match[0]) : undefined;
 }
 
+/** Em vez do PRIMEIRO valor em R$ após a palavra-chave, pega o ÚLTIMO dentro
+ * da janela — necessário pra linha "Totais" da composição do documento
+ * (DARF/GPS padrão Receita Federal), que lista Principal/Multa/Juros/Total
+ * em sequência: o valor que interessa (Total) é sempre o último da linha,
+ * nunca o primeiro (que é o Principal). */
+function currencyLastNear(text: string, keywords: string[], window = 150): number | undefined {
+  for (const keyword of keywords) {
+    for (const idx of allIndexesOf(text, keyword)) {
+      const slice = text.slice(idx, idx + window);
+      const matches = [...slice.matchAll(new RegExp(CURRENCY_RE, "g"))];
+      if (matches.length > 0) return parseBRLNumber(matches[matches.length - 1][0]);
+    }
+  }
+  return undefined;
+}
+
 function dateNear(text: string, keywords: string[], window = 60): string | undefined {
   const match = nearAny(text, keywords, window, DATE_RE);
   if (!match) return undefined;
@@ -96,6 +112,12 @@ function competenciaFallbackGlobal(text: string): string | undefined {
 const VENCIMENTO_KEYWORDS = ["pagar este documento até", "pagar até", "data de vencimento", "vencimento"];
 const VALOR_KEYWORDS = ["valor total do documento", "valor total a recolher", "valor total a pagar", "total a pagar", "valor total"];
 const COMPETENCIA_KEYWORDS = ["período de apuração", "competência"];
+const NUMERO_DOCUMENTO_KEYWORDS = ["número do documento", "numero do documento", "código de receita", "codigo de receita"];
+/** Formato comum do número/código de barras do documento (ex:
+ * "07.20.26352.2075798-2" ou "07.16.26351.8579187-7") — vários grupos de
+ * dígitos separados por ponto, terminando em "-dígito". Usa ponto (não
+ * barra) de propósito, pra nunca confundir com uma data dd/mm/aaaa. */
+const NUMERO_DOCUMENTO_RE = /\d{2}(?:\.\d+){2,}-\d+/;
 
 const TIPO_GUIA_KEYWORDS: { tipo: "DAS" | "GPS" | "DARF"; keywords: string[] }[] = [
   { tipo: "DAS", keywords: ["simples nacional", "documento de arrecadação do simples"] },
@@ -125,6 +147,7 @@ export interface ExtractedGuiaFiscal {
   competencia?: string; // "YYYY-MM"
   vencimento?: string; // "YYYY-MM-DD"
   valor?: number;
+  numeroDocumento?: string;
 }
 
 /** Best-effort: lê CNPJ, competência, vencimento e valor total de uma guia
@@ -141,6 +164,11 @@ export function extractGuiaFiscal(rawText: string): ExtractedGuiaFiscal {
     cnpj: cnpjSlice.match(CNPJ_RE)?.[0] ?? text.match(CNPJ_RE)?.[0],
     competencia: competenciaNear(text, COMPETENCIA_KEYWORDS, 150) ?? competenciaFallbackGlobal(text),
     vencimento: dateNear(text, VENCIMENTO_KEYWORDS),
-    valor: currencyNear(text, VALOR_KEYWORDS),
+    // Tenta primeiro o rótulo direto de valor; na falta dele, pega o último
+    // valor em R$ da linha "Totais" da composição do documento (padrão
+    // Receita Federal: Principal/Multa/Juros/Total em sequência — o último
+    // é sempre o Total).
+    valor: currencyNear(text, VALOR_KEYWORDS) ?? currencyLastNear(text, ["totais"], 200),
+    numeroDocumento: nearAny(text, NUMERO_DOCUMENTO_KEYWORDS, 80, NUMERO_DOCUMENTO_RE)?.[0],
   };
 }

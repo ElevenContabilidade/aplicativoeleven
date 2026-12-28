@@ -30,11 +30,13 @@ import {
   Plus,
   Pencil,
   Trash2,
+  Calculator,
 } from "lucide-react";
 import { EleveLogo } from "@/components/brand/logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Switch } from "@/components/ui/switch";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { useAppStore } from "@/lib/store/app-store";
 import { useSupabaseDocumentosSync } from "@/lib/supabase/use-documentos-sync";
@@ -50,6 +52,7 @@ import { resolveBoletoLedger } from "@/lib/boleto";
 import type { DocumentoCategoria, LancamentoFinanceiroCliente, TipoLancamentoFinanceiroCliente } from "@/lib/types";
 import { CATEGORIAS_LANCAMENTO_CLIENTE_SUGERIDAS } from "@/lib/types";
 import { statusGuiaFiscal } from "@/lib/guia-fiscal-status";
+import { recalcularGuiaFiscal, type RecalculoGuia } from "@/lib/guia-fiscal-recalculo";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 const JANELA_ALERTA_DIAS = 30;
@@ -79,6 +82,12 @@ function competenciaLabel(competencia: string): string {
   const [ano, mes] = competencia.split("-");
   return `${MESES_LABEL[Number(mes) - 1] ?? mes} ${ano}`;
 }
+
+const NOME_TIPO_GUIA: Record<string, string> = {
+  DAS: "DAS - Documento de Arrecadação do Simples Nacional",
+  GPS: "GPS - Guia da Previdência Social",
+  DARF: "DARF - Documento de Arrecadação de Receitas Federais",
+};
 
 /** Agrupa uma lista pela competência/data (os 7 primeiros chars "YYYY-MM"
  * de qualquer campo de data), do mês mais recente pro mais antigo — usado
@@ -118,6 +127,7 @@ export default function ClientPortalPage() {
   const licencas = useAppStore((s) => s.licencas);
   const faturamentoMensal = useAppStore((s) => s.faturamentoMensal);
   const guiasFiscais = useAppStore((s) => s.guiasFiscais);
+  const updateGuiaFiscal = useAppStore((s) => s.updateGuiaFiscal);
   const dadosEscritorio = useAppStore((s) => s.dadosEscritorio);
   const contasFinanceirasCliente = useAppStore((s) => s.contasFinanceirasCliente);
   const lancamentosFinanceirosCliente = useAppStore((s) => s.lancamentosFinanceirosCliente);
@@ -135,6 +145,8 @@ export default function ClientPortalPage() {
   const [filtroEnviar, setFiltroEnviar] = useState<"Todos" | "Pendentes" | "Concluídos">("Todos");
   const [buscaPagar, setBuscaPagar] = useState("");
   const [filtroPagar, setFiltroPagar] = useState<"Todos" | "Em aberto" | "Vencidos" | "Pagos">("Todos");
+  const [detalheGuiaId, setDetalheGuiaId] = useState<string | null>(null);
+  const [recalculoDetalhe, setRecalculoDetalhe] = useState<RecalculoGuia | null>(null);
   const [gestaoAberta, setGestaoAberta] = useState(false);
   const [contaFiltro, setContaFiltro] = useState<string>("todas");
   const [novaContaAberta, setNovaContaAberta] = useState(false);
@@ -822,10 +834,12 @@ export default function ClientPortalPage() {
                 {guias.map((g) => {
                   const st = statusGuia(g, hojeIso);
                   return (
-                    <div
+                    <button
                       key={g.id}
+                      type="button"
+                      onClick={() => { setDetalheGuiaId(g.id); setRecalculoDetalhe(null); }}
                       className={cn(
-                        "rounded-xl border border-sand-200 bg-white p-3",
+                        "w-full rounded-xl border border-sand-200 bg-white p-3 text-left transition-colors hover:border-wine-300",
                         st === "Vencido" && "border-l-4 border-l-status-danger"
                       )}
                     >
@@ -838,7 +852,7 @@ export default function ClientPortalPage() {
                         <p>Compet.: {competenciaLabel(g.competencia)}</p>
                         <p className="font-semibold text-sand-800">{formatCurrency(g.valorOriginal)}</p>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -847,6 +861,88 @@ export default function ClientPortalPage() {
           {pagarAgrupadas.length === 0 && <p className="py-8 text-center text-sm text-sand-400">Nenhuma guia encontrada.</p>}
         </div>
       </PortalSheet>
+
+      {(() => {
+        const guiaDetalhe = myGuiasFiscais.find((g) => g.id === detalheGuiaId);
+        if (!guiaDetalhe) return null;
+        const statusDetalhe = statusGuia(guiaDetalhe, hojeIso);
+        const vencida = statusDetalhe === "Vencido";
+        return (
+          <PortalSheet
+            open={!!detalheGuiaId}
+            onClose={() => { setDetalheGuiaId(null); setRecalculoDetalhe(null); }}
+            icon={Receipt}
+            title="A pagar"
+          >
+            <div className="space-y-4">
+              <div>
+                <p className="text-sm font-medium text-sand-900">{NOME_TIPO_GUIA[guiaDetalhe.tipo] ?? guiaDetalhe.tipo}</p>
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <p className="text-2xl font-bold text-sand-900">{formatCurrency(guiaDetalhe.valorOriginal)}</p>
+                  <StatusBadge status={statusDetalhe} />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-sand-200 bg-white">
+                <div className="flex items-center justify-between px-3.5 py-3 text-sm">
+                  <span className="text-sand-500">Vencimento</span>
+                  <span className="font-medium text-sand-900">{formatDate(guiaDetalhe.vencimento)}</span>
+                </div>
+                <div className="flex items-center justify-between border-t border-sand-100 px-3.5 py-3 text-sm">
+                  <span className="text-sand-500">Competência</span>
+                  <span className="font-medium text-sand-900">{competenciaLabel(guiaDetalhe.competencia)}</span>
+                </div>
+              </div>
+
+              {guiaDetalhe.arquivoUrl && (
+                <a
+                  href={guiaDetalhe.arquivoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2.5 rounded-xl border border-sand-200 bg-sand-50 px-3.5 py-3 text-sm font-medium text-sand-800 hover:bg-sand-100"
+                >
+                  <Eye className="size-4 text-wine-600" /> Visualizar documento
+                </a>
+              )}
+
+              <div className="flex items-center justify-between rounded-xl border border-sand-200 bg-white px-3.5 py-3">
+                <span className="text-sm font-medium text-sand-800">Marcar como pago</span>
+                <Switch
+                  checked={!!guiaDetalhe.paga}
+                  onCheckedChange={(checked) =>
+                    updateGuiaFiscal(guiaDetalhe.id, checked ? { paga: true, dataPagamento: hojeIso } : { paga: false, dataPagamento: undefined })
+                  }
+                />
+              </div>
+
+              {vencida && !guiaDetalhe.paga && (
+                <div className="space-y-2.5 rounded-xl border border-status-danger/30 bg-status-danger/5 p-3.5">
+                  <p className="text-xs text-status-danger">
+                    Documento vencido. Caso não tenha sido pago, recalcule pra ver o valor atualizado com a multa de mora.
+                  </p>
+                  {recalculoDetalhe && (
+                    <p className="rounded-md bg-white px-2.5 py-2 text-xs text-sand-700">
+                      {recalculoDetalhe.diasAtraso} dia{recalculoDetalhe.diasAtraso === 1 ? "" : "s"} de atraso — multa de{" "}
+                      {recalculoDetalhe.percentualMulta.toFixed(2)}% ({formatCurrency(recalculoDetalhe.valorMulta)}). Valor atualizado:{" "}
+                      <strong>{formatCurrency(recalculoDetalhe.valorAtualizado)}</strong>.
+                    </p>
+                  )}
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => setRecalculoDetalhe(recalcularGuiaFiscal(guiaDetalhe.valorOriginal, guiaDetalhe.vencimento))}
+                  >
+                    <Calculator className="size-3.5" /> Recalcular documento
+                  </Button>
+                  <p className="text-[10px] text-sand-400">
+                    Estimativa (multa de mora de 0,33% ao dia, até 20%) — não substitui a guia oficial atualizada.
+                  </p>
+                </div>
+              )}
+            </div>
+          </PortalSheet>
+        );
+      })()}
 
       <PortalSheet open={gestaoAberta} onClose={() => setGestaoAberta(false)} icon={PiggyBank} title="Minha gestão financeira">
         <div className="space-y-4">

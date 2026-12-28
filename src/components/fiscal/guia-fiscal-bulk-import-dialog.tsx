@@ -88,7 +88,7 @@ async function montarRascunho(file: File, clients: Client[]): Promise<Rascunho> 
     competencia: extraido.competencia ?? "",
     vencimento: extraido.vencimento ?? "",
     valor: extraido.valor !== undefined ? String(extraido.valor) : "",
-    numeroDocumento: "",
+    numeroDocumento: extraido.numeroDocumento ?? "",
     avisoExtracao,
   };
 }
