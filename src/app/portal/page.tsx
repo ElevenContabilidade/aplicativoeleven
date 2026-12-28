@@ -296,7 +296,11 @@ export default function ClientPortalPage() {
     .filter((g) => g.vencimento > hojeIso && diasAte(g.vencimento) <= 7)
     .reduce((s, g) => s + g.valorOriginal, 0);
 
-  const recebidosFiltrados = myDocs.filter((d) => d.nome.toLowerCase().includes(buscaRecebidos.trim().toLowerCase()));
+  // "Recebidos" no Início é só documentos de verdade (demonstrativos, folha,
+  // certificados etc.) — guias (DARF/GPS/DAS) já aparecem em "A pagar",
+  // não precisam duplicar aqui.
+  const myDocsRecebidos = myDocs.filter((d) => d.categoria !== "Guias");
+  const recebidosFiltrados = myDocsRecebidos.filter((d) => d.nome.toLowerCase().includes(buscaRecebidos.trim().toLowerCase()));
   const recebidosAgrupados = agruparPorMes(recebidosFiltrados, (d) => d.dataArquivo);
 
   const enviarFiltrados = myPendencias
@@ -556,7 +560,7 @@ export default function ClientPortalPage() {
               <PortalCounterCard
                 icon={Inbox}
                 label="Recebidos"
-                count={myDocs.length}
+                count={myDocsRecebidos.length}
                 onClick={() => setSheetAberto("recebidos")}
               />
             </div>
