@@ -238,7 +238,7 @@ export default function ClientPortalPage() {
               </Card>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-3">
               <PortalHomeCard
                 icon={ArrowDownToLine}
                 title="Documentos a pagar"
@@ -583,11 +583,13 @@ function PortalHomeCard({
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col items-start gap-2 rounded-xl border border-sand-200 bg-white p-4 text-left transition-colors hover:border-wine-300 hover:bg-wine-50/30"
+      className="flex flex-col items-start gap-2.5 rounded-2xl border border-sand-200 bg-white p-4 text-left shadow-sm transition-colors hover:border-wine-300 hover:bg-wine-50/20"
     >
-      <Icon className="size-5 text-wine-600" />
-      <span className="text-sm font-semibold text-sand-900">{title}</span>
-      <span className="text-xs text-sand-500">{subtitle}</span>
+      <span className="flex size-9 items-center justify-center rounded-lg bg-wine-50">
+        <Icon className="size-[18px] text-wine-600" />
+      </span>
+      <span className="text-sm font-semibold leading-tight text-sand-900">{title}</span>
+      <span className="text-xs leading-tight text-sand-500">{subtitle}</span>
     </button>
   );
 }
