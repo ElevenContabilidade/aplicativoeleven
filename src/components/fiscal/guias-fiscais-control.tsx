@@ -2,16 +2,17 @@
 
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { Eye, RotateCcw, CheckCircle2, Trash2, Receipt, Clock, AlertTriangle, CircleDollarSign, Calculator } from "lucide-react";
+import { Eye, RotateCcw, CheckCircle2, Trash2, Receipt, Clock, AlertTriangle, CircleDollarSign, Calculator, Landmark } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { useAppStore } from "@/lib/store/app-store";
-import { TIPOS_GUIA_FISCAL, type TipoGuiaFiscal } from "@/lib/types";
+import { TIPOS_GUIA_FISCAL, type TipoGuiaFiscal, type GuiaFiscal } from "@/lib/types";
 import { statusGuiaFiscal, type StatusGuiaFiscal } from "@/lib/guia-fiscal-status";
 import { recalcularGuiaFiscal, type RecalculoGuia } from "@/lib/guia-fiscal-recalculo";
+import { RecalcularGuiaOficialDialog } from "@/components/fiscal/recalcular-guia-oficial-dialog";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 const HOJE = new Date().toISOString().slice(0, 10);
@@ -29,6 +30,7 @@ export function GuiasFiscaisControl() {
   const [filtroTipo, setFiltroTipo] = useState<TipoGuiaFiscal | "Todos">("Todos");
   const [filtroStatus, setFiltroStatus] = useState<StatusGuiaFiscal | "Todos">("Todos");
   const [recalculos, setRecalculos] = useState<Record<string, RecalculoGuia>>({});
+  const [guiaOficial, setGuiaOficial] = useState<GuiaFiscal | null>(null);
 
   const linhas = guiasFiscais
     .map((guia) => ({ guia, cliente: clients.find((c) => c.id === guia.clienteId) }))
@@ -169,10 +171,20 @@ export function GuiasFiscaisControl() {
                           <button
                             type="button"
                             onClick={() => setRecalculos((r) => ({ ...r, [guia.id]: recalcularGuiaFiscal(guia.valorOriginal, guia.vencimento) }))}
-                            title="Recalcular com multa de mora"
+                            title="Recalcular com multa de mora (estimativa)"
                             className="flex size-7 items-center justify-center rounded-md text-sand-400 hover:bg-status-warning-bg hover:text-status-warning"
                           >
                             <Calculator className="size-3.5" />
+                          </button>
+                        )}
+                        {(guia.tipo === "DARF" || guia.tipo === "DAS") && (
+                          <button
+                            type="button"
+                            onClick={() => setGuiaOficial(guia)}
+                            title="Gerar documento oficial (Integra Contador)"
+                            className="flex size-7 items-center justify-center rounded-md text-sand-400 hover:bg-wine-50 hover:text-wine-700"
+                          >
+                            <Landmark className="size-3.5" />
                           </button>
                         )}
                         <button
@@ -210,6 +222,13 @@ export function GuiasFiscaisControl() {
           </Table>
         </div>
       )}
+
+      <RecalcularGuiaOficialDialog
+        open={!!guiaOficial}
+        onOpenChange={(v) => !v && setGuiaOficial(null)}
+        guia={guiaOficial}
+        cliente={guiaOficial ? clients.find((c) => c.id === guiaOficial.clienteId) : undefined}
+      />
     </div>
   );
 }
