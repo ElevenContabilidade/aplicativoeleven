@@ -12,6 +12,7 @@ import type {
   NotaFiscalMensal,
   FaturamentoMensal,
   GuiaFiscal,
+  TipoObrigacao,
   ContaFinanceiraCliente,
   LancamentoFinanceiroCliente,
   RecebimentoParceiroMensal,
@@ -70,6 +71,7 @@ export function useSupabaseFinanceiroSync(active: boolean) {
   const setNotasFiscaisMensaisFromSupabase = useAppStore((s) => s.setNotasFiscaisMensaisFromSupabase);
   const setFaturamentoMensalFromSupabase = useAppStore((s) => s.setFaturamentoMensalFromSupabase);
   const setGuiasFiscaisFromSupabase = useAppStore((s) => s.setGuiasFiscaisFromSupabase);
+  const setTiposObrigacaoFromSupabase = useAppStore((s) => s.setTiposObrigacaoFromSupabase);
   const setContasFinanceirasClienteFromSupabase = useAppStore((s) => s.setContasFinanceirasClienteFromSupabase);
   const setLancamentosFinanceirosClienteFromSupabase = useAppStore((s) => s.setLancamentosFinanceirosClienteFromSupabase);
   const setRecebimentosParceiroFromSupabase = useAppStore((s) => s.setRecebimentosParceiroFromSupabase);
@@ -159,6 +161,7 @@ export function useSupabaseFinanceiroSync(active: boolean) {
       setNotasFiscaisMensaisFromSupabase(porTipo<NotaFiscalMensal>("notasFiscaisMensais"));
       setFaturamentoMensalFromSupabase(porTipo<FaturamentoMensal>("faturamentoMensal"));
       setGuiasFiscaisFromSupabase(porTipo<GuiaFiscal>("guiasFiscais"));
+      setTiposObrigacaoFromSupabase(porTipo<TipoObrigacao>("tiposObrigacao"));
       setContasFinanceirasClienteFromSupabase(porTipo<ContaFinanceiraCliente>("contasFinanceirasCliente"));
       setLancamentosFinanceirosClienteFromSupabase(porTipo<LancamentoFinanceiroCliente>("lancamentosFinanceirosCliente"));
       setRecebimentosParceiroFromSupabase(porTipo<RecebimentoParceiroMensal>("recebimentosParceiro"));
@@ -259,6 +262,7 @@ export function useSupabaseFinanceiroSync(active: boolean) {
     setNotasFiscaisMensaisFromSupabase,
     setFaturamentoMensalFromSupabase,
     setGuiasFiscaisFromSupabase,
+    setTiposObrigacaoFromSupabase,
     setContasFinanceirasClienteFromSupabase,
     setLancamentosFinanceirosClienteFromSupabase,
     setRecebimentosParceiroFromSupabase,

@@ -1175,6 +1175,57 @@ export interface GuiaFiscal {
   dataPagamento?: string;
 }
 
+/** Cadastro de "tipos de obrigação" (Obrigações → Configurações → Lista de
+ * obrigações), no modelo do NIBO: cada obrigação cadastrada aqui descreve um
+ * tipo de documento/rotina (nome, departamento, frequência, regra de
+ * vencimento) usado pra diferenciar e padronizar os documentos entregues aos
+ * clientes — não se confunde com as rotinas automáticas de departamento
+ * (Fiscal/Contábil/DP/MEI) já existentes em obrigacoes-departamentos.ts. */
+export const TIPOS_DE_OBRIGACAO = ["Pagamento", "Declaração", "Cadastral"] as const;
+export type TipoDeObrigacao = (typeof TIPOS_DE_OBRIGACAO)[number];
+
+export const FREQUENCIAS_OBRIGACAO = ["Mensal", "Bimestral", "Trimestral", "Semestral", "Anual", "Única"] as const;
+export type FrequenciaObrigacao = (typeof FREQUENCIAS_OBRIGACAO)[number];
+
+export const AJUSTES_DATA_NAO_UTIL = [
+  "Dias Corridos - Antecipa",
+  "Dias Corridos - Posterga",
+  "Dias Úteis - Antecipa",
+  "Dias Úteis - Posterga",
+] as const;
+export type AjusteDataNaoUtil = (typeof AJUSTES_DATA_NAO_UTIL)[number];
+
+/** Vencimento específico pra uma competência (mês ou ano, conforme a
+ * frequência) que sobrescreve o vencimento calculado pela regra padrão. */
+export interface VencimentoEspecificoObrigacao {
+  competencia: string; // "AAAA" (frequência Anual/Única) ou "AAAA-MM"
+  frequencia?: FrequenciaObrigacao;
+  novaMetaInterna?: number;
+  novoVencimento?: string; // "YYYY-MM-DD"
+}
+
+export interface TipoObrigacao {
+  id: string;
+  nome: string;
+  tipoDeObrigacao: TipoDeObrigacao;
+  departamento: string;
+  apelido?: string;
+  status: "Ativo" | "Inativo";
+  entregaSomenteFisica: boolean;
+  controleVencimento: boolean;
+  metaInterna?: number;
+  recalculo: boolean;
+  roboPadrao: boolean;
+  frequencia: FrequenciaObrigacao;
+  /** Mês de vencimento (1-12) — usado quando a frequência não é Mensal. */
+  mesVencimento?: number;
+  diaVencimento: number;
+  ajusteDataNaoUtil: AjusteDataNaoUtil;
+  sabadoDiaUtil: boolean;
+  permissaoAcesso: boolean;
+  vencimentosEspecificos: VencimentoEspecificoObrigacao[];
+}
+
 /** Conta/carteira que o PRÓPRIO cliente cria no Portal pra organizar a
  * gestão financeira da empresa dele (ex.: "Conta PJ", "Caixinha", "Cartão") —
  * não tem relação com o financeiro da Eleven (honorários/guias/boletos). */

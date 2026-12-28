@@ -201,6 +201,7 @@ import type {
   NotaFiscalMensal,
   FaturamentoMensal,
   GuiaFiscal,
+  TipoObrigacao,
   ContaFinanceiraCliente,
   LancamentoFinanceiroCliente,
   RecebimentoParceiroMensal,
@@ -277,6 +278,7 @@ interface AppState {
   notasFiscaisMensais: NotaFiscalMensal[];
   faturamentoMensal: FaturamentoMensal[];
   guiasFiscais: GuiaFiscal[];
+  tiposObrigacao: TipoObrigacao[];
   contasFinanceirasCliente: ContaFinanceiraCliente[];
   lancamentosFinanceirosCliente: LancamentoFinanceiroCliente[];
   recebimentosParceiro: RecebimentoParceiroMensal[];
@@ -451,6 +453,9 @@ interface AppState {
   addGuiaFiscal: (guia: GuiaFiscal) => void;
   updateGuiaFiscal: (id: string, patch: Partial<GuiaFiscal>) => void;
   deleteGuiaFiscal: (id: string) => void;
+  addTipoObrigacao: (tipo: TipoObrigacao) => void;
+  updateTipoObrigacao: (id: string, patch: Partial<TipoObrigacao>) => void;
+  deleteTipoObrigacao: (id: string) => void;
   addContaFinanceiraCliente: (conta: ContaFinanceiraCliente) => void;
   updateContaFinanceiraCliente: (id: string, patch: Partial<Pick<ContaFinanceiraCliente, "nome" | "saldoInicial">>) => void;
   deleteContaFinanceiraCliente: (id: string) => void;
@@ -482,6 +487,7 @@ interface AppState {
   setNotasFiscaisMensaisFromSupabase: (notas: NotaFiscalMensal[]) => void;
   setFaturamentoMensalFromSupabase: (faturamentoMensal: FaturamentoMensal[]) => void;
   setGuiasFiscaisFromSupabase: (guiasFiscais: GuiaFiscal[]) => void;
+  setTiposObrigacaoFromSupabase: (tiposObrigacao: TipoObrigacao[]) => void;
   setContasFinanceirasClienteFromSupabase: (contas: ContaFinanceiraCliente[]) => void;
   setLancamentosFinanceirosClienteFromSupabase: (lancamentos: LancamentoFinanceiroCliente[]) => void;
   setRecebimentosParceiroFromSupabase: (recebimentos: RecebimentoParceiroMensal[]) => void;
@@ -631,6 +637,7 @@ const initial = {
   notasFiscaisMensais: [] as NotaFiscalMensal[],
   faturamentoMensal: [] as FaturamentoMensal[],
   guiasFiscais: [] as GuiaFiscal[],
+  tiposObrigacao: [] as TipoObrigacao[],
   contasFinanceirasCliente: [] as ContaFinanceiraCliente[],
   lancamentosFinanceirosCliente: [] as LancamentoFinanceiroCliente[],
   recebimentosParceiro: [] as RecebimentoParceiroMensal[],
@@ -1664,6 +1671,7 @@ export const useAppStore = create<AppState>()(
       setNotasFiscaisMensaisFromSupabase: (notasFiscaisMensais) => set({ notasFiscaisMensais }),
       setFaturamentoMensalFromSupabase: (faturamentoMensal) => set({ faturamentoMensal }),
       setGuiasFiscaisFromSupabase: (guiasFiscais) => set({ guiasFiscais }),
+      setTiposObrigacaoFromSupabase: (tiposObrigacao) => set({ tiposObrigacao }),
       setContasFinanceirasClienteFromSupabase: (contasFinanceirasCliente) => set({ contasFinanceirasCliente }),
       setLancamentosFinanceirosClienteFromSupabase: (lancamentosFinanceirosCliente) => set({ lancamentosFinanceirosCliente }),
       setRecebimentosParceiroFromSupabase: (recebimentosParceiro) => set({ recebimentosParceiro }),
@@ -1941,6 +1949,20 @@ export const useAppStore = create<AppState>()(
         set((s) => ({ guiasFiscais: s.guiasFiscais.filter((g) => g.id !== id) }));
         deleteFinanceiro("guiasFiscais", id);
         if (guia) logAuditoria("Guia fiscal excluída", "Guias Fiscais", `${guia.tipo} — ${guia.competencia}`);
+      },
+
+      addTipoObrigacao: (tipo) => {
+        set((s) => ({ tiposObrigacao: [tipo, ...s.tiposObrigacao] }));
+        pushFinanceiro("tiposObrigacao", tipo.id, null, tipo);
+      },
+      updateTipoObrigacao: (id, patch) => {
+        set((s) => ({ tiposObrigacao: s.tiposObrigacao.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
+        const tipo = useAppStore.getState().tiposObrigacao.find((t) => t.id === id);
+        if (tipo) pushFinanceiro("tiposObrigacao", id, null, tipo);
+      },
+      deleteTipoObrigacao: (id) => {
+        set((s) => ({ tiposObrigacao: s.tiposObrigacao.filter((t) => t.id !== id) }));
+        deleteFinanceiro("tiposObrigacao", id);
       },
 
       addContaFinanceiraCliente: (conta) => {

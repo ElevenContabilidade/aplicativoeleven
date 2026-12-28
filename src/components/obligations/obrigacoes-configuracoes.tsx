@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { Ban, Check, Save } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Ban, Check, Pencil, Plus, Save, Search } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TipoObrigacaoFormDialog } from "@/components/obligations/tipo-obrigacao-form-dialog";
 import { useAppStore } from "@/lib/store/app-store";
 import {
   REGRAS_VENCIMENTO_ROTINA_PADRAO,
@@ -15,8 +18,104 @@ import {
   type RegraVencimento,
   type SetorRotina,
 } from "@/lib/obrigacoes-departamentos";
-import { ROTINAS_FISCAIS_MENSAIS, ROTINAS_CONTABEIS_MENSAIS, ROTINAS_PESSOAL_FIXAS, ROTINAS_PESSOAL_VARIAVEIS, ROTINAS_MEI } from "@/lib/types";
+import { ROTINAS_FISCAIS_MENSAIS, ROTINAS_CONTABEIS_MENSAIS, ROTINAS_PESSOAL_FIXAS, ROTINAS_PESSOAL_VARIAVEIS, ROTINAS_MEI, type TipoObrigacao } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+type SubSecao = "lista" | "automaticas";
+
+/** "Lista de obrigações" — cadastro de tipos de obrigação (nome, tipo,
+ * departamento, frequência, regra de vencimento), no modelo do NIBO, usado
+ * pra diferenciar e padronizar os documentos entregues aos clientes. */
+function ListaDeObrigacoes() {
+  const tiposObrigacao = useAppStore((s) => s.tiposObrigacao);
+  const [query, setQuery] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [editando, setEditando] = useState<TipoObrigacao | null>(null);
+
+  const filtrados = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return tiposObrigacao
+      .filter((t) => q === "" || t.nome.toLowerCase().includes(q) || (t.apelido ?? "").toLowerCase().includes(q))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }, [tiposObrigacao, query]);
+
+  function abrirNova() {
+    setEditando(null);
+    setFormOpen(true);
+  }
+  function abrirEdicao(t: TipoObrigacao) {
+    setEditando(t);
+    setFormOpen(true);
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between">
+        <div>
+          <CardTitle>Lista de obrigações</CardTitle>
+          <p className="text-[11px] text-sand-500">
+            Cadastro de tipos de obrigação usado pra diferenciar e padronizar os documentos entregues aos clientes.
+          </p>
+        </div>
+        <Button type="button" onClick={abrirNova}>
+          <Plus className="size-3.5" /> Nova obrigação
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-3 pt-0">
+        <div className="relative w-full max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-sand-400" />
+          <Input placeholder="Buscar por nome ou apelido" className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Obrigação</TableHead>
+              <TableHead>Tipo de obrigação</TableHead>
+              <TableHead>Departamento</TableHead>
+              <TableHead>Apelido</TableHead>
+              <TableHead>Frequência</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Robô padrão</TableHead>
+              <TableHead className="text-right">Ações</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filtrados.map((t) => (
+              <TableRow key={t.id}>
+                <TableCell className="font-medium text-sand-900">{t.nome}</TableCell>
+                <TableCell>{t.tipoDeObrigacao}</TableCell>
+                <TableCell>{t.departamento}</TableCell>
+                <TableCell className="text-sand-500">{t.apelido ?? "—"}</TableCell>
+                <TableCell>{t.frequencia}</TableCell>
+                <TableCell>
+                  <Badge variant={t.status === "Ativo" ? "info" : "neutral"}>{t.status}</Badge>
+                </TableCell>
+                <TableCell>{t.roboPadrao ? "Sim" : "Não"}</TableCell>
+                <TableCell className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => abrirEdicao(t)}
+                    className="flex size-7 items-center justify-center rounded-md text-sand-400 hover:bg-sand-100 hover:text-wine-700"
+                  >
+                    <Pencil className="size-3.5" />
+                  </button>
+                </TableCell>
+              </TableRow>
+            ))}
+            {filtrados.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={8} className="py-10 text-center text-sand-400">
+                  Nenhuma obrigação cadastrada.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </CardContent>
+      <TipoObrigacaoFormDialog open={formOpen} onOpenChange={setFormOpen} tipoObrigacao={editando} />
+    </Card>
+  );
+}
 
 const CATALOGO_POR_SETOR: Record<SetorRotina, readonly string[]> = {
   Fiscal: ROTINAS_FISCAIS_MENSAIS,
@@ -31,11 +130,11 @@ const AJUSTES: { value: AjusteVencimento; label: string }[] = [
   { value: "nenhum", label: "Dia fixo" },
 ];
 
-/** Aba de configuração do Obrigações: regras de vencimento de cada rotina
- * (editáveis por cima do padrão de fábrica) e quais rotinas cada setor
- * cobra (pode desativar uma pro setor inteiro). Ainda não existe "Modelos
- * de processo" — isso aqui é só sobre as rotinas já cadastradas. */
-export function ObrigacoesConfiguracoes() {
+/** Regras de vencimento de cada rotina de departamento (editáveis por cima
+ * do padrão de fábrica) e quais rotinas cada setor cobra (pode desativar uma
+ * pro setor inteiro). Não se confunde com a "Lista de obrigações" acima —
+ * isso aqui é só sobre as rotinas automáticas já cadastradas. */
+function RegrasAutomaticas() {
   const regrasVencimentoOverride = useAppStore((s) => s.regrasVencimentoOverride);
   const updateRegrasVencimentoOverride = useAppStore((s) => s.updateRegrasVencimentoOverride);
   const rotinasDesativadas = useAppStore((s) => s.rotinasDesativadas);
@@ -200,6 +299,24 @@ export function ObrigacoesConfiguracoes() {
           ))}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+/** Aba "Configurações" de Obrigações: "Lista de obrigações" (cadastro de
+ * tipos de obrigação, no modelo do NIBO) e "Regras automáticas" (regras de
+ * vencimento das rotinas de departamento já existentes). */
+export function ObrigacoesConfiguracoes() {
+  const [sub, setSub] = useState<SubSecao>("lista");
+  return (
+    <div>
+      <Tabs value={sub} onValueChange={(v) => setSub(v as SubSecao)} className="mb-4">
+        <TabsList>
+          <TabsTrigger value="lista">Lista de obrigações</TabsTrigger>
+          <TabsTrigger value="automaticas">Regras automáticas</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {sub === "lista" ? <ListaDeObrigacoes /> : <RegrasAutomaticas />}
     </div>
   );
 }
