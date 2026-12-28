@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Loader2, UploadCloud, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, CheckCircle2, Eye, Loader2, UploadCloud, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -106,11 +106,26 @@ export function GuiaFiscalBulkImportDialog({ open, onOpenChange }: { open: boole
   const [importando, setImportando] = useState(false);
   const [progresso, setProgresso] = useState(0);
   const [resultado, setResultado] = useState<{ sucesso: number; erros: { nome: string; motivo: string }[] } | null>(null);
+  const [visualizandoKey, setVisualizandoKey] = useState<string | null>(null);
+
+  const visualizando = rascunhos.find((r) => r.key === visualizandoKey) ?? null;
+  const previewUrl = useMemo(
+    () => (visualizando ? URL.createObjectURL(visualizando.file) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recria só quando troca de arquivo, não a cada edição de campo
+    [visualizando?.key]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   function reset() {
     setRascunhos([]);
     setResultado(null);
     setProgresso(0);
+    setVisualizandoKey(null);
   }
 
   async function handleFiles(fileList: FileList | null) {
@@ -131,6 +146,7 @@ export function GuiaFiscalBulkImportDialog({ open, onOpenChange }: { open: boole
 
   function removerRascunho(key: string) {
     setRascunhos((atual) => atual.filter((r) => r.key !== key));
+    setVisualizandoKey((atual) => (atual === key ? null : atual));
   }
 
   const prontos = rascunhos.filter((r) => r.clienteId && r.competencia && r.vencimento && r.valor);
@@ -190,11 +206,78 @@ export function GuiaFiscalBulkImportDialog({ open, onOpenChange }: { open: boole
         onOpenChange(v);
       }}
     >
-      <DialogContent className="max-w-5xl">
+      <DialogContent className={visualizando ? "max-w-6xl" : "max-w-5xl"}>
         <DialogHeader>
-          <DialogTitle>Carregar guias fiscais em lote</DialogTitle>
+          <DialogTitle>{visualizando ? visualizando.file.name : "Carregar guias fiscais em lote"}</DialogTitle>
         </DialogHeader>
 
+        {visualizando ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="h-[70vh] overflow-hidden rounded-lg border border-sand-200 bg-sand-50">
+              {previewUrl && <iframe src={previewUrl} title={visualizando.file.name} className="size-full" />}
+            </div>
+            <div className="space-y-3 overflow-y-auto pr-1">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-sand-600">Cliente</label>
+                <Select value={visualizando.clienteId} onValueChange={(v) => updateRascunho(visualizando.key, { clienteId: v })}>
+                  <SelectTrigger><SelectValue placeholder="Selecionar..." /></SelectTrigger>
+                  <SelectContent>
+                    {clients.map((c) => (<SelectItem key={c.id} value={c.id}>{c.dados.razaoSocial}</SelectItem>))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-sand-600">Tipo de documento</label>
+                <Select value={visualizando.tipo} onValueChange={(v) => updateRascunho(visualizando.key, { tipo: v as TipoGuiaFiscal })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {TIPOS_GUIA_FISCAL.map((t) => (<SelectItem key={t} value={t}>{t}</SelectItem>))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-sand-600">Competência</label>
+                  <Input type="month" value={visualizando.competencia} onChange={(e) => updateRascunho(visualizando.key, { competencia: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-sand-600">Vencimento</label>
+                  <Input type="date" value={visualizando.vencimento} onChange={(e) => updateRascunho(visualizando.key, { vencimento: e.target.value })} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-sand-600">Valor total</label>
+                  <Input type="number" value={visualizando.valor} onChange={(e) => updateRascunho(visualizando.key, { valor: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-sand-600">Nº documento</label>
+                  <Input value={visualizando.numeroDocumento} onChange={(e) => updateRascunho(visualizando.key, { numeroDocumento: e.target.value })} placeholder="Opcional" />
+                </div>
+              </div>
+
+              {(visualizando.tipo === "DARF" || visualizando.tipo === "DAS") && (
+                <div className="rounded-lg border border-wine-200 bg-wine-50/40 p-3 text-xs text-sand-700">
+                  <p className="font-medium text-sand-800">Recálculo oficial disponível</p>
+                  <p className="mt-1">
+                    Guias {visualizando.tipo} já podem ser recalculadas junto à Receita Federal (Integra Contador) depois de
+                    carregadas — isso fica disponível em <strong>Fiscal → Guias fiscais</strong>, não aqui na importação.
+                  </p>
+                </div>
+              )}
+
+              {visualizando.avisoExtracao && (
+                <p className="flex items-center gap-1.5 text-xs text-status-warning">
+                  <AlertTriangle className="size-3.5 shrink-0" /> {visualizando.avisoExtracao}
+                </p>
+              )}
+
+              <Button type="button" variant="outline" className="w-full" onClick={() => setVisualizandoKey(null)}>
+                Voltar pra lista
+              </Button>
+            </div>
+          </div>
+        ) : (
         <div className="space-y-3">
           <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-sand-300 bg-sand-50 px-4 py-6 text-center hover:border-wine-400 hover:bg-wine-50">
             <UploadCloud className="size-5 text-wine-500" />
@@ -260,7 +343,15 @@ export function GuiaFiscalBulkImportDialog({ open, onOpenChange }: { open: boole
                     {rascunhos.map((r) => (
                       <TableRow key={r.key} className={!r.clienteId || !r.competencia || !r.vencimento || !r.valor ? "bg-status-warning-bg/40" : undefined}>
                         <TableCell className="max-w-40">
-                          <span className="block truncate text-xs font-medium text-sand-800" title={r.file.name}>{r.file.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => setVisualizandoKey(r.key)}
+                            className="flex items-center gap-1 text-left hover:underline"
+                            title="Visualizar PDF"
+                          >
+                            <Eye className="size-3 shrink-0 text-wine-600" />
+                            <span className="block truncate text-xs font-medium text-sand-800">{r.file.name}</span>
+                          </button>
                           <span className="text-[10px] text-sand-400">{formatBytes(r.file.size)}</span>
                           {r.avisoExtracao && <span className="block text-[10px] text-status-warning">{r.avisoExtracao}</span>}
                         </TableCell>
@@ -316,6 +407,7 @@ export function GuiaFiscalBulkImportDialog({ open, onOpenChange }: { open: boole
             </p>
           )}
         </div>
+        )}
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={importando}>Fechar</Button>
