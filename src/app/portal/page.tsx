@@ -55,6 +55,8 @@ import type { DocumentoCategoria, LancamentoFinanceiroCliente, TipoLancamentoFin
 import { CATEGORIAS_LANCAMENTO_CLIENTE_SUGERIDAS } from "@/lib/types";
 import { statusGuiaFiscal } from "@/lib/guia-fiscal-status";
 import { recalcularGuiaFiscal, type RecalculoGuia } from "@/lib/guia-fiscal-recalculo";
+import { recalcularGuiaDctfWebOficial, recalcularDasSimplesNacionalOficial } from "@/lib/recalcular-guia-oficial";
+import { onlyDigits } from "@/lib/cnpj";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 const JANELA_ALERTA_DIAS = 30;
@@ -130,6 +132,7 @@ export default function ClientPortalPage() {
   const faturamentoMensal = useAppStore((s) => s.faturamentoMensal);
   const guiasFiscais = useAppStore((s) => s.guiasFiscais);
   const updateGuiaFiscal = useAppStore((s) => s.updateGuiaFiscal);
+  const addDocumento = useAppStore((s) => s.addDocumento);
   const dadosEscritorio = useAppStore((s) => s.dadosEscritorio);
   const contasFinanceirasCliente = useAppStore((s) => s.contasFinanceirasCliente);
   const lancamentosFinanceirosCliente = useAppStore((s) => s.lancamentosFinanceirosCliente);
@@ -149,6 +152,8 @@ export default function ClientPortalPage() {
   const [filtroPagar, setFiltroPagar] = useState<"Todos" | "Em aberto" | "Vencidos" | "Pagos">("Todos");
   const [detalheGuiaId, setDetalheGuiaId] = useState<string | null>(null);
   const [recalculoDetalhe, setRecalculoDetalhe] = useState<RecalculoGuia | null>(null);
+  const [recalculandoOficial, setRecalculandoOficial] = useState(false);
+  const [erroRecalculoOficial, setErroRecalculoOficial] = useState<string | null>(null);
   const [codigoBarrasCopiado, setCodigoBarrasCopiado] = useState(false);
 
   async function copiarCodigoBarras(codigo: string) {
@@ -198,6 +203,7 @@ export default function ClientPortalPage() {
   const myLancamentos = lancamentosFinanceirosCliente.filter((l) => l.clienteId === client.id);
   const clienteNome = client.dados.razaoSocial;
   const clienteId = client.id;
+  const clienteCnpj = onlyDigits(client.dados.cnpj);
 
   // Honorários lançados manualmente + boletos emitidos em Boletos — assim que
   // qualquer um deles é marcado como pago, aparece aqui automaticamente,
@@ -363,6 +369,62 @@ export default function ClientPortalPage() {
     if (!confirm("Excluir esta conta e todos os lançamentos dela? Essa ação não pode ser desfeita.")) return;
     deleteContaFinanceiraCliente(id);
     if (contaFiltro === id) setContaFiltro("todas");
+  }
+
+  /** Recálculo OFICIAL (via Integra Contador/SERPRO) — gera um DARF/DAS novo
+   * e válido junto à Receita Federal, diferente da estimativa local. O
+   * próprio cliente pode disparar (igual ao app do NIBO); atualiza a mesma
+   * guia que a equipe vê em Fiscal > Guias fiscais. */
+  async function recalcularOficialmente(guia: typeof myGuiasFiscais[number]) {
+    setRecalculandoOficial(true);
+    setErroRecalculoOficial(null);
+    try {
+      const [ano, mes] = guia.competencia.split("-");
+      if (guia.tipo === "DAS") {
+        const resultados = await recalcularDasSimplesNacionalOficial({
+          clienteId,
+          clienteNome,
+          cnpjContribuinte: clienteCnpj,
+          periodoApuracao: `${ano}${mes}`,
+        });
+        for (const r of resultados) addDocumento(r.documento);
+        const primeiro = resultados[0];
+        if (primeiro) {
+          updateGuiaFiscal(guia.id, {
+            vencimento: primeiro.vencimento ?? guia.vencimento,
+            valorOriginal: primeiro.valor ?? guia.valorOriginal,
+            numeroDocumento: primeiro.numeroDocumento ?? guia.numeroDocumento,
+            codigoBarras: primeiro.codigoBarras ?? guia.codigoBarras,
+            arquivoUrl: primeiro.documento.url,
+            paga: false,
+            dataPagamento: undefined,
+          });
+        }
+      } else {
+        const resultado = await recalcularGuiaDctfWebOficial({
+          clienteId,
+          clienteNome,
+          cnpjContribuinte: clienteCnpj,
+          categoria: "GERAL_MENSAL",
+          anoPA: ano,
+          mesPA: mes,
+        });
+        addDocumento(resultado.documento);
+        updateGuiaFiscal(guia.id, {
+          vencimento: resultado.vencimento ?? guia.vencimento,
+          valorOriginal: resultado.valor ?? guia.valorOriginal,
+          numeroDocumento: resultado.numeroDocumento ?? guia.numeroDocumento,
+          codigoBarras: resultado.codigoBarras ?? guia.codigoBarras,
+          arquivoUrl: resultado.documento.url,
+          paga: false,
+          dataPagamento: undefined,
+        });
+      }
+    } catch (err) {
+      setErroRecalculoOficial(err instanceof Error ? err.message : "Não foi possível recalcular o documento agora.");
+    } finally {
+      setRecalculandoOficial(false);
+    }
   }
 
   return (
@@ -846,7 +908,7 @@ export default function ClientPortalPage() {
                     <button
                       key={g.id}
                       type="button"
-                      onClick={() => { setDetalheGuiaId(g.id); setRecalculoDetalhe(null); }}
+                      onClick={() => { setDetalheGuiaId(g.id); setRecalculoDetalhe(null); setErroRecalculoOficial(null); }}
                       className={cn(
                         "w-full rounded-xl border border-sand-200 bg-white p-3 text-left transition-colors hover:border-wine-300",
                         st === "Vencido" && "border-l-4 border-l-status-danger"
@@ -879,7 +941,7 @@ export default function ClientPortalPage() {
         return (
           <PortalSheet
             open={!!detalheGuiaId}
-            onClose={() => { setDetalheGuiaId(null); setRecalculoDetalhe(null); }}
+            onClose={() => { setDetalheGuiaId(null); setRecalculoDetalhe(null); setErroRecalculoOficial(null); }}
             icon={Receipt}
             title="A pagar"
           >
@@ -935,7 +997,25 @@ export default function ClientPortalPage() {
                 />
               </div>
 
-              {vencida && !guiaDetalhe.paga && (
+              {vencida && !guiaDetalhe.paga && (guiaDetalhe.tipo === "DARF" || guiaDetalhe.tipo === "DAS") && (
+                <div className="space-y-2.5 rounded-xl border border-status-danger/30 bg-status-danger/5 p-3.5">
+                  <p className="text-xs text-status-danger">
+                    Documento vencido. Caso não tenha sido pago, recalcule pra gerar o documento atualizado direto com a
+                    Receita Federal.
+                  </p>
+                  {erroRecalculoOficial && <p className="rounded-md bg-white px-2.5 py-2 text-xs text-status-danger">{erroRecalculoOficial}</p>}
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    disabled={recalculandoOficial}
+                    onClick={() => recalcularOficialmente(guiaDetalhe)}
+                  >
+                    <Calculator className="size-3.5" /> {recalculandoOficial ? "Recalculando..." : "Recalcular documento"}
+                  </Button>
+                </div>
+              )}
+
+              {vencida && !guiaDetalhe.paga && guiaDetalhe.tipo !== "DARF" && guiaDetalhe.tipo !== "DAS" && (
                 <div className="space-y-2.5 rounded-xl border border-status-danger/30 bg-status-danger/5 p-3.5">
                   <p className="text-xs text-status-danger">
                     Documento vencido. Caso não tenha sido pago, recalcule pra ver o valor atualizado com a multa de mora.
