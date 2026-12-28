@@ -23,7 +23,13 @@ import {
   type VencimentoEspecificoObrigacao,
 } from "@/lib/types";
 
-const DEPARTAMENTOS_OBRIGACAO = ["Fiscal", "Contábil", "Departamento Pessoal", "Societário", "Departamento de Registro", "Financeiro"];
+const DEPARTAMENTOS_OBRIGACAO = [
+  "Departamento Fiscal",
+  "Departamento Contábil",
+  "Departamento Pessoal",
+  "Departamento de Registro",
+  "Departamento Financeiro",
+];
 
 function novaCompetenciaPadrao(frequencia: FrequenciaObrigacao): string {
   const hoje = new Date();

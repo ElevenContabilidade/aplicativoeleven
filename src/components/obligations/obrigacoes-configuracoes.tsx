@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Ban, Check, Pencil, Plus, Save, Search } from "lucide-react";
+import { Ban, Check, Pencil, Plus, Save, Search, Upload } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TipoObrigacaoFormDialog } from "@/components/obligations/tipo-obrigacao-form-dialog";
+import { ImportarTiposObrigacaoDialog } from "@/components/obligations/importar-tipos-obrigacao-dialog";
 import { useAppStore } from "@/lib/store/app-store";
 import {
   REGRAS_VENCIMENTO_ROTINA_PADRAO,
@@ -31,6 +32,7 @@ function ListaDeObrigacoes() {
   const [query, setQuery] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editando, setEditando] = useState<TipoObrigacao | null>(null);
+  const [importarOpen, setImportarOpen] = useState(false);
 
   const filtrados = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -57,9 +59,14 @@ function ListaDeObrigacoes() {
             Cadastro de tipos de obrigação usado pra diferenciar e padronizar os documentos entregues aos clientes.
           </p>
         </div>
-        <Button type="button" onClick={abrirNova}>
-          <Plus className="size-3.5" /> Nova obrigação
-        </Button>
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" onClick={() => setImportarOpen(true)}>
+            <Upload className="size-3.5" /> Importar planilha
+          </Button>
+          <Button type="button" onClick={abrirNova}>
+            <Plus className="size-3.5" /> Nova obrigação
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
         <div className="relative w-full max-w-xs">
@@ -113,6 +120,7 @@ function ListaDeObrigacoes() {
         </Table>
       </CardContent>
       <TipoObrigacaoFormDialog open={formOpen} onOpenChange={setFormOpen} tipoObrigacao={editando} />
+      <ImportarTiposObrigacaoDialog open={importarOpen} onOpenChange={setImportarOpen} />
     </Card>
   );
 }
