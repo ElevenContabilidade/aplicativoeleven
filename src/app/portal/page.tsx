@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   LogOut,
@@ -16,14 +16,16 @@ import {
   FolderOpen,
   Wallet,
   MessageCircle,
-  ArrowDownToLine,
-  ArrowUpFromLine,
   LayoutDashboard,
   Archive,
   PlayCircle,
   Phone,
   Mail,
   ChevronRight,
+  Send,
+  Inbox,
+  X,
+  Search,
 } from "lucide-react";
 import { EleveLogo } from "@/components/brand/logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,7 +43,7 @@ import { FaturamentoDashboardCard } from "@/components/portal/faturamento-dashbo
 import { GuiasFiscaisCard } from "@/components/portal/guias-fiscais-card";
 import { teamName } from "@/lib/team-lookup";
 import { resolveBoletoLedger } from "@/lib/boleto";
-import type { DocumentoCategoria } from "@/lib/types";
+import type { DocumentoCategoria, GuiaFiscal } from "@/lib/types";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 const JANELA_ALERTA_DIAS = 30;
@@ -60,6 +62,33 @@ function diasAte(dataIso: string): number {
   const hoje = new Date();
   hoje.setHours(0, 0, 0, 0);
   return Math.round((new Date(`${dataIso}T00:00:00`).getTime() - hoje.getTime()) / 86_400_000);
+}
+
+const MESES_LABEL = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+];
+
+function competenciaLabel(competencia: string): string {
+  const [ano, mes] = competencia.split("-");
+  return `${MESES_LABEL[Number(mes) - 1] ?? mes} ${ano}`;
+}
+
+/** Agrupa uma lista pela competência/data (os 7 primeiros chars "YYYY-MM"
+ * de qualquer campo de data), do mês mais recente pro mais antigo — usado
+ * nas telas de detalhe (Recebidos / A enviar / A pagar) do Início. */
+function agruparPorMes<T>(itens: T[], chave: (item: T) => string): [string, T[]][] {
+  const grupos = new Map<string, T[]>();
+  for (const item of itens) {
+    const comp = chave(item).slice(0, 7);
+    grupos.set(comp, [...(grupos.get(comp) ?? []), item]);
+  }
+  return [...grupos.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([comp, lista]) => [competenciaLabel(comp), lista]);
+}
+
+function statusGuia(g: GuiaFiscal, hojeIso: string): "Pago" | "Vencido" | "Em aberto" {
+  if (g.paga) return "Pago";
+  return g.vencimento < hojeIso ? "Vencido" : "Em aberto";
 }
 
 /** O link wa.me exige o número completo com código do país — sem isso o
@@ -90,6 +119,12 @@ export default function ClientPortalPage() {
   const [filtroCategoria, setFiltroCategoria] = useState<DocumentoCategoria | "Todos">("Todos");
   const [activeTab, setActiveTab] = useState<PortalTab>("inicio");
   const [comeceAqui, setComeceAqui] = useState(false);
+  const [sheetAberto, setSheetAberto] = useState<"recebidos" | "enviar" | "pagar" | null>(null);
+  const [buscaRecebidos, setBuscaRecebidos] = useState("");
+  const [buscaEnviar, setBuscaEnviar] = useState("");
+  const [filtroEnviar, setFiltroEnviar] = useState<"Todos" | "Pendentes" | "Concluídos">("Todos");
+  const [buscaPagar, setBuscaPagar] = useState("");
+  const [filtroPagar, setFiltroPagar] = useState<"Todos" | "Em aberto" | "Vencidos" | "Pagos">("Todos");
 
   useEffect(() => {
     if (hasHydrated && (!isAuthenticated || kind !== "cliente")) router.replace("/login");
@@ -135,8 +170,6 @@ export default function ClientPortalPage() {
     }),
   ].sort((a, b) => b.competencia.localeCompare(a.competencia));
 
-  const honorariosEmAberto = honorarios.filter((h) => h.status === "Em aberto" || h.status === "Atrasado");
-
   const alertas = [
     ...myLicencas
       .map((l) => {
@@ -172,6 +205,36 @@ export default function ClientPortalPage() {
   const docsFiltrados = filtroCategoria === "Todos" ? myDocs : myDocs.filter((d) => d.categoria === filtroCategoria);
 
   const temContato = !!(dadosEscritorio.whatsapp || dadosEscritorio.telefone || dadosEscritorio.email);
+
+  // "Pagamentos em aberto" (hero do Início) — soma das guias fiscais (DAS/
+  // DARF/GPS) ainda não pagas, repartida por prazo de vencimento.
+  const hojeIso = new Date().toISOString().slice(0, 10);
+  const guiasAbertas = myGuiasFiscais.filter((g) => !g.paga);
+  const totalEmAberto = guiasAbertas.reduce((s, g) => s + g.valorOriginal, 0);
+  const totalVencido = guiasAbertas.filter((g) => g.vencimento < hojeIso).reduce((s, g) => s + g.valorOriginal, 0);
+  const totalHoje = guiasAbertas.filter((g) => g.vencimento === hojeIso).reduce((s, g) => s + g.valorOriginal, 0);
+  const totalProximos7 = guiasAbertas
+    .filter((g) => g.vencimento > hojeIso && diasAte(g.vencimento) <= 7)
+    .reduce((s, g) => s + g.valorOriginal, 0);
+
+  const recebidosFiltrados = myDocs.filter((d) => d.nome.toLowerCase().includes(buscaRecebidos.trim().toLowerCase()));
+  const recebidosAgrupados = agruparPorMes(recebidosFiltrados, (d) => d.dataArquivo);
+
+  const enviarFiltrados = myPendencias
+    .filter((p) => filtroEnviar === "Todos" || (filtroEnviar === "Pendentes" ? p.status === "Pendente" : p.status === "Concluída"))
+    .filter((p) => p.titulo.toLowerCase().includes(buscaEnviar.trim().toLowerCase()));
+  const enviarAgrupados = agruparPorMes(enviarFiltrados, (p) => p.prazo ?? p.criadoEm);
+
+  const pagarFiltradas = myGuiasFiscais
+    .filter((g) => {
+      if (filtroPagar === "Todos") return true;
+      const st = statusGuia(g, hojeIso);
+      if (filtroPagar === "Em aberto") return st === "Em aberto";
+      if (filtroPagar === "Vencidos") return st === "Vencido";
+      return st === "Pago";
+    })
+    .filter((g) => g.tipo.toLowerCase().includes(buscaPagar.trim().toLowerCase()));
+  const pagarAgrupadas = agruparPorMes(pagarFiltradas, (g) => g.competencia);
 
   return (
     <div className="min-h-screen bg-sand-50 pb-24">
@@ -244,36 +307,59 @@ export default function ClientPortalPage() {
               </Card>
             )}
 
+            <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-wine-900 via-wine-800 to-wine-700 p-5 text-cream-50 shadow-sm">
+              <p className="text-xs font-medium text-wine-100">Pagamentos em aberto</p>
+              <p className="mt-1 text-3xl font-bold">{formatCurrency(totalEmAberto)}</p>
+              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-wine-700/60 pt-3 text-center">
+                <div>
+                  <p className="text-[10px] text-wine-200">Próximos 7 dias</p>
+                  <p className="mt-0.5 text-sm font-semibold">{formatCurrency(totalProximos7)}</p>
+                </div>
+                <div className="border-x border-wine-700/60">
+                  <p className="text-[10px] text-wine-200">Hoje</p>
+                  <p className="mt-0.5 text-sm font-semibold">{formatCurrency(totalHoje)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-wine-200">Vencido</p>
+                  <p className="mt-0.5 text-sm font-semibold text-wine-200">{formatCurrency(totalVencido)}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <PortalCounterCard
+                icon={Receipt}
+                label="A pagar"
+                count={guiasAbertas.length}
+                onClick={() => setSheetAberto("pagar")}
+              />
+              <PortalCounterCard
+                icon={Send}
+                label="A enviar"
+                count={myPendenciasAbertas.length}
+                onClick={() => setSheetAberto("enviar")}
+              />
+              <PortalCounterCard
+                icon={Inbox}
+                label="Recebidos"
+                count={myDocs.length}
+                onClick={() => setSheetAberto("recebidos")}
+              />
+            </div>
+
+            <PortalHomeCard
+              icon={Archive}
+              title="Arquivo permanente"
+              subtitle="Documentos e certificados da sua empresa"
+              onClick={() => setActiveTab("documentos")}
+            />
+
             <div className="grid grid-cols-2 gap-3">
-              <PortalHomeCard
-                icon={ArrowDownToLine}
-                title="Documentos a pagar"
-                subtitle={honorariosEmAberto.length > 0 ? `${honorariosEmAberto.length} em aberto` : "Tudo em dia"}
-                onClick={() => setActiveTab("financeiro")}
-              />
-              <PortalHomeCard
-                icon={ArrowUpFromLine}
-                title="Documentos recebidos"
-                subtitle={`${myDocs.length} documento${myDocs.length === 1 ? "" : "s"}`}
-                onClick={() => setActiveTab("documentos")}
-              />
-              <PortalHomeCard
-                icon={FileText}
-                title="Documentos a enviar"
-                subtitle={myPendenciasAbertas.length > 0 ? `${myPendenciasAbertas.length} pendente${myPendenciasAbertas.length === 1 ? "" : "s"}` : "Nada pendente"}
-                onClick={() => setActiveTab("documentos")}
-              />
               <PortalHomeCard
                 icon={LayoutDashboard}
                 title="Painel do mês"
                 subtitle="Checklist e faturamento"
                 onClick={() => setActiveTab("financeiro")}
-              />
-              <PortalHomeCard
-                icon={Archive}
-                title="Arquivos da sua empresa"
-                subtitle="Documentos e certificados"
-                onClick={() => setActiveTab("documentos")}
               />
               <PortalHomeCard
                 icon={MessageCircle}
@@ -553,6 +639,210 @@ export default function ClientPortalPage() {
           })}
         </div>
       </nav>
+
+      <PortalSheet open={sheetAberto === "recebidos"} onClose={() => setSheetAberto(null)} icon={Inbox} title="Recebidos">
+        <SheetFiltros busca={buscaRecebidos} onBusca={setBuscaRecebidos} />
+        <div className="space-y-4">
+          {recebidosAgrupados.map(([mes, docs]) => (
+            <div key={mes}>
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-sand-400">{mes}</p>
+              <div className="space-y-2">
+                {docs.map((d) => (
+                  <div key={d.id} className="rounded-xl border border-sand-200 bg-white p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-medium text-sand-900">{d.nome}</p>
+                      <span className="shrink-0 rounded-full bg-sand-100 px-2 py-0.5 text-[10px] font-medium text-sand-600">{d.categoria}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-sand-500">Recebido em {formatDate(d.dataArquivo)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          {recebidosAgrupados.length === 0 && <p className="py-8 text-center text-sm text-sand-400">Nenhum documento encontrado.</p>}
+        </div>
+      </PortalSheet>
+
+      <PortalSheet open={sheetAberto === "enviar"} onClose={() => setSheetAberto(null)} icon={Send} title="A enviar">
+        <SheetFiltros
+          busca={buscaEnviar}
+          onBusca={setBuscaEnviar}
+          filtros={["Todos", "Pendentes", "Concluídos"] as const}
+          filtroAtivo={filtroEnviar}
+          onFiltro={setFiltroEnviar}
+        />
+        <div className="space-y-4">
+          {enviarAgrupados.map(([mes, itens]) => (
+            <div key={mes}>
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-sand-400">{mes}</p>
+              <div className="space-y-2">
+                {itens.map((p) => (
+                  <div key={p.id} className="rounded-xl border border-sand-200 bg-white p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-medium text-sand-900">{p.titulo}</p>
+                      <StatusBadge status={p.status} />
+                    </div>
+                    {p.prazo && <p className="mt-1 text-xs text-sand-500">Prazo: {formatDate(p.prazo)}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          {enviarAgrupados.length === 0 && <p className="py-8 text-center text-sm text-sand-400">Nada por aqui.</p>}
+        </div>
+      </PortalSheet>
+
+      <PortalSheet open={sheetAberto === "pagar"} onClose={() => setSheetAberto(null)} icon={Receipt} title="A pagar">
+        <SheetFiltros
+          busca={buscaPagar}
+          onBusca={setBuscaPagar}
+          filtros={["Todos", "Em aberto", "Vencidos", "Pagos"] as const}
+          filtroAtivo={filtroPagar}
+          onFiltro={setFiltroPagar}
+        />
+        <div className="space-y-4">
+          {pagarAgrupadas.map(([mes, guias]) => (
+            <div key={mes}>
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-sand-400">{mes}</p>
+              <div className="space-y-2">
+                {guias.map((g) => {
+                  const st = statusGuia(g, hojeIso);
+                  return (
+                    <div
+                      key={g.id}
+                      className={cn(
+                        "rounded-xl border border-sand-200 bg-white p-3",
+                        st === "Vencido" && "border-l-4 border-l-status-danger"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-medium text-sand-900">{g.tipo}</p>
+                        <StatusBadge status={st} />
+                      </div>
+                      <div className="mt-1.5 grid grid-cols-3 gap-2 text-xs text-sand-500">
+                        <p>Venc.: {formatDate(g.vencimento)}</p>
+                        <p>Compet.: {competenciaLabel(g.competencia)}</p>
+                        <p className="font-semibold text-sand-800">{formatCurrency(g.valorOriginal)}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          {pagarAgrupadas.length === 0 && <p className="py-8 text-center text-sm text-sand-400">Nenhuma guia encontrada.</p>}
+        </div>
+      </PortalSheet>
+    </div>
+  );
+}
+
+function PortalCounterCard({
+  icon: Icon,
+  label,
+  count,
+  onClick,
+}: {
+  icon: typeof Home;
+  label: string;
+  count: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col items-center gap-1.5 rounded-2xl border border-sand-200 bg-white px-2 py-3.5 text-center shadow-sm transition-colors hover:border-wine-300 hover:bg-wine-50/20"
+    >
+      <span className="relative flex size-9 items-center justify-center rounded-lg bg-wine-50">
+        <Icon className="size-[18px] text-wine-600" />
+        {count > 0 && (
+          <span className="absolute -right-1.5 -top-1.5 flex min-w-[18px] items-center justify-center rounded-full bg-wine-700 px-1 text-[10px] font-semibold text-cream-50">
+            {count}
+          </span>
+        )}
+      </span>
+      <span className="text-xs font-semibold leading-tight text-sand-900">{label}</span>
+    </button>
+  );
+}
+
+function PortalSheet({
+  open,
+  onClose,
+  icon: Icon,
+  title,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  icon: typeof Home;
+  title: string;
+  children: ReactNode;
+}) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-30 flex items-end justify-center">
+      <button type="button" aria-label="Fechar" onClick={onClose} className="absolute inset-0 bg-black/40" />
+      <div className="relative z-10 flex max-h-[85vh] w-full max-w-5xl flex-col rounded-t-2xl bg-white shadow-xl">
+        <div className="flex justify-center pt-2.5">
+          <span className="h-1 w-10 rounded-full bg-sand-200" />
+        </div>
+        <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-2">
+          <span className="flex items-center gap-2 text-sm font-semibold text-sand-900">
+            <Icon className="size-4 text-wine-600" /> {title}
+          </span>
+          <button type="button" onClick={onClose} className="flex size-7 items-center justify-center rounded-full text-sand-500 hover:bg-sand-100">
+            <X className="size-4" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function SheetFiltros<F extends string>({
+  busca,
+  onBusca,
+  filtros,
+  filtroAtivo,
+  onFiltro,
+}: {
+  busca: string;
+  onBusca: (v: string) => void;
+  filtros?: readonly F[];
+  filtroAtivo?: F;
+  onFiltro?: (f: F) => void;
+}) {
+  return (
+    <div className="sticky top-0 -mx-5 space-y-2.5 bg-white px-5 pb-3 pt-1">
+      {filtros && filtros.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {filtros.map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => onFiltro?.(f)}
+              className={cn(
+                "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                filtroAtivo === f ? "border-wine-600 bg-wine-700 text-cream-50" : "border-sand-300 bg-white text-sand-600 hover:bg-sand-100"
+              )}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex items-center gap-2 rounded-lg border border-sand-200 bg-sand-50 px-3 py-2">
+        <Search className="size-4 shrink-0 text-sand-400" />
+        <input
+          value={busca}
+          onChange={(e) => onBusca(e.target.value)}
+          placeholder="Buscar..."
+          className="w-full bg-transparent text-sm text-sand-800 outline-none placeholder:text-sand-400"
+        />
+      </div>
     </div>
   );
 }
