@@ -47,8 +47,9 @@ import { FaturamentoDashboardCard } from "@/components/portal/faturamento-dashbo
 import { GuiasFiscaisCard } from "@/components/portal/guias-fiscais-card";
 import { teamName } from "@/lib/team-lookup";
 import { resolveBoletoLedger } from "@/lib/boleto";
-import type { DocumentoCategoria, GuiaFiscal, LancamentoFinanceiroCliente, TipoLancamentoFinanceiroCliente } from "@/lib/types";
+import type { DocumentoCategoria, LancamentoFinanceiroCliente, TipoLancamentoFinanceiroCliente } from "@/lib/types";
 import { CATEGORIAS_LANCAMENTO_CLIENTE_SUGERIDAS } from "@/lib/types";
+import { statusGuiaFiscal } from "@/lib/guia-fiscal-status";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 const JANELA_ALERTA_DIAS = 30;
@@ -91,10 +92,7 @@ function agruparPorMes<T>(itens: T[], chave: (item: T) => string): [string, T[]]
   return [...grupos.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([comp, lista]) => [competenciaLabel(comp), lista]);
 }
 
-function statusGuia(g: GuiaFiscal, hojeIso: string): "Pago" | "Vencido" | "Em aberto" {
-  if (g.paga) return "Pago";
-  return g.vencimento < hojeIso ? "Vencido" : "Em aberto";
-}
+const statusGuia = statusGuiaFiscal;
 
 /** O link wa.me exige o número completo com código do país — sem isso o
  * WhatsApp tenta abrir como se fosse um nome de usuário (@85994276469) em
