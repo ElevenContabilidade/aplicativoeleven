@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAppStore } from "@/lib/store/app-store";
-import { useAuthStore } from "@/lib/store/auth-store";
 import { recalcularGuiaDctfWebOficial, recalcularDasSimplesNacionalOficial } from "@/lib/recalcular-guia-oficial";
 import { CATEGORIAS_DCTFWEB, type CategoriaDctfWeb } from "@/lib/integra-contador";
 import { onlyDigits } from "@/lib/cnpj";
@@ -25,8 +24,6 @@ export function RecalcularGuiaOficialDialog({
   cliente: Client | undefined;
 }) {
   const updateGuiaFiscal = useAppStore((s) => s.updateGuiaFiscal);
-  const addDocumento = useAppStore((s) => s.addDocumento);
-  const { userId } = useAuthStore();
 
   const [categoria, setCategoria] = useState<CategoriaDctfWeb>("GERAL_MENSAL");
   const [dataProposta, setDataProposta] = useState("");
@@ -48,14 +45,10 @@ export function RecalcularGuiaOficialDialog({
 
       if (guia.tipo === "DAS") {
         const resultados = await recalcularDasSimplesNacionalOficial({
-          clienteId: cliente.id,
-          clienteNome: cliente.dados.razaoSocial,
           cnpjContribuinte,
           periodoApuracao: `${ano}${mes}`,
           dataConsolidacao: dataPropostaFormatada,
-          responsavelId: userId ?? undefined,
         });
-        for (const r of resultados) addDocumento(r.documento);
         const primeiro = resultados[0];
         if (primeiro) {
           updateGuiaFiscal(guia.id, {
@@ -64,33 +57,29 @@ export function RecalcularGuiaOficialDialog({
             numeroDocumento: primeiro.numeroDocumento ?? guia.numeroDocumento,
             codigoBarras: primeiro.codigoBarras ?? guia.codigoBarras,
             pixCopiaECola: primeiro.pixCopiaECola ?? guia.pixCopiaECola,
-            arquivoUrl: primeiro.documento.url,
+            arquivoUrl: primeiro.arquivoUrl,
             paga: false,
             dataPagamento: undefined,
           });
         }
         if (resultados.length > 1) {
-          alert(`O Simples Nacional devolveu ${resultados.length} guias para este período — todas foram salvas nos Documentos do cliente; a guia principal foi atualizada com a primeira.`);
+          alert(`O Simples Nacional devolveu ${resultados.length} guias para este período — a guia foi atualizada com a primeira.`);
         }
       } else {
         const resultado = await recalcularGuiaDctfWebOficial({
-          clienteId: cliente.id,
-          clienteNome: cliente.dados.razaoSocial,
           cnpjContribuinte,
           categoria,
           anoPA: ano,
           mesPA: mes,
           dataAcolhimentoProposta: dataPropostaFormatada,
-          responsavelId: userId ?? undefined,
         });
-        addDocumento(resultado.documento);
         updateGuiaFiscal(guia.id, {
           vencimento: resultado.vencimento ?? guia.vencimento,
           valorOriginal: resultado.valor ?? guia.valorOriginal,
           numeroDocumento: resultado.numeroDocumento ?? guia.numeroDocumento,
           codigoBarras: resultado.codigoBarras ?? guia.codigoBarras,
           pixCopiaECola: resultado.pixCopiaECola ?? guia.pixCopiaECola,
-          arquivoUrl: resultado.documento.url,
+          arquivoUrl: resultado.arquivoUrl,
           paga: false,
           dataPagamento: undefined,
         });

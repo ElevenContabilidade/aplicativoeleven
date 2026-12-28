@@ -134,7 +134,6 @@ export default function ClientPortalPage() {
   const faturamentoMensal = useAppStore((s) => s.faturamentoMensal);
   const guiasFiscais = useAppStore((s) => s.guiasFiscais);
   const updateGuiaFiscal = useAppStore((s) => s.updateGuiaFiscal);
-  const addDocumento = useAppStore((s) => s.addDocumento);
   const dadosEscritorio = useAppStore((s) => s.dadosEscritorio);
   const contasFinanceirasCliente = useAppStore((s) => s.contasFinanceirasCliente);
   const lancamentosFinanceirosCliente = useAppStore((s) => s.lancamentosFinanceirosCliente);
@@ -156,26 +155,38 @@ export default function ClientPortalPage() {
   const [recalculoDetalhe, setRecalculoDetalhe] = useState<RecalculoGuia | null>(null);
   const [recalculandoOficial, setRecalculandoOficial] = useState(false);
   const [erroRecalculoOficial, setErroRecalculoOficial] = useState<string | null>(null);
-  const [copiado, setCopiado] = useState<"barras" | "pix" | "link" | null>(null);
+  const [copiado, setCopiado] = useState<"barras" | "pix" | null>(null);
 
-  async function copiar(tipo: "barras" | "pix" | "link", codigo: string) {
+  async function copiar(tipo: "barras" | "pix", codigo: string) {
     await navigator.clipboard.writeText(codigo);
     setCopiado(tipo);
     setTimeout(() => setCopiado((atual) => (atual === tipo ? null : atual)), 2000);
   }
 
   /** "Compartilhar guia" — usa o compartilhamento nativo do celular quando
-   * disponível (mesma ideia do NIBO); sem suporte, só copia o link. */
+   * disponível (mesma ideia do NIBO). O PDF recalculado não é um link real
+   * (é um data URI, pra não precisar subir pro Drive), então tenta
+   * compartilhar como arquivo primeiro; só usa a URL se for um link de
+   * verdade (guia original, vinda do Drive). Sem suporte, abre o documento. */
   async function compartilharGuia(url: string) {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "Guia fiscal", url });
-        return;
-      } catch {
-        // cancelado pelo usuário ou sem suporte — cai no fallback de copiar
+    try {
+      if (navigator.share) {
+        const resposta = await fetch(url);
+        const blob = await resposta.blob();
+        const arquivo = new File([blob], "guia-fiscal.pdf", { type: "application/pdf" });
+        if (navigator.canShare?.({ files: [arquivo] })) {
+          await navigator.share({ title: "Guia fiscal", files: [arquivo] });
+          return;
+        }
+        if (url.startsWith("http")) {
+          await navigator.share({ title: "Guia fiscal", url });
+          return;
+        }
       }
+    } catch {
+      // cancelado pelo usuário ou sem suporte — cai no fallback abaixo
     }
-    await copiar("link", url);
+    window.open(url, "_blank");
   }
   const [gestaoAberta, setGestaoAberta] = useState(false);
   const [contaFiltro, setContaFiltro] = useState<string>("todas");
@@ -398,12 +409,9 @@ export default function ClientPortalPage() {
       const [ano, mes] = guia.competencia.split("-");
       if (guia.tipo === "DAS") {
         const resultados = await recalcularDasSimplesNacionalOficial({
-          clienteId,
-          clienteNome,
           cnpjContribuinte: clienteCnpj,
           periodoApuracao: `${ano}${mes}`,
         });
-        for (const r of resultados) addDocumento(r.documento);
         const primeiro = resultados[0];
         if (primeiro) {
           updateGuiaFiscal(guia.id, {
@@ -412,28 +420,25 @@ export default function ClientPortalPage() {
             numeroDocumento: primeiro.numeroDocumento ?? guia.numeroDocumento,
             codigoBarras: primeiro.codigoBarras ?? guia.codigoBarras,
             pixCopiaECola: primeiro.pixCopiaECola ?? guia.pixCopiaECola,
-            arquivoUrl: primeiro.documento.url,
+            arquivoUrl: primeiro.arquivoUrl,
             paga: false,
             dataPagamento: undefined,
           });
         }
       } else {
         const resultado = await recalcularGuiaDctfWebOficial({
-          clienteId,
-          clienteNome,
           cnpjContribuinte: clienteCnpj,
           categoria: "GERAL_MENSAL",
           anoPA: ano,
           mesPA: mes,
         });
-        addDocumento(resultado.documento);
         updateGuiaFiscal(guia.id, {
           vencimento: resultado.vencimento ?? guia.vencimento,
           valorOriginal: resultado.valor ?? guia.valorOriginal,
           numeroDocumento: resultado.numeroDocumento ?? guia.numeroDocumento,
           codigoBarras: resultado.codigoBarras ?? guia.codigoBarras,
           pixCopiaECola: resultado.pixCopiaECola ?? guia.pixCopiaECola,
-          arquivoUrl: resultado.documento.url,
+          arquivoUrl: resultado.arquivoUrl,
           paga: false,
           dataPagamento: undefined,
         });
@@ -1000,8 +1005,7 @@ export default function ClientPortalPage() {
                   onClick={() => compartilharGuia(guiaDetalhe.arquivoUrl!)}
                   className="flex w-full items-center gap-2.5 rounded-xl border border-sand-200 bg-sand-50 px-3.5 py-3 text-left text-sm font-medium text-sand-800 hover:bg-sand-100"
                 >
-                  {copiado === "link" ? <Copy className="size-4 text-status-success" /> : <Share className="size-4 text-wine-600" />}
-                  {copiado === "link" ? "Link copiado!" : "Compartilhar guia"}
+                  <Share className="size-4 text-wine-600" /> Compartilhar guia
                 </button>
               )}
 
