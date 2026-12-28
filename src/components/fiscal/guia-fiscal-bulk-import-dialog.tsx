@@ -13,6 +13,7 @@ import { uploadDocumento } from "@/lib/upload-documento";
 import { TIPOS_GUIA_FISCAL, type TipoGuiaFiscal, type Client } from "@/lib/types";
 import { extractPdfText } from "@/lib/pdf-text";
 import { extractGuiaFiscal, adivinharTipoGuiaFiscal } from "@/lib/guia-fiscal-extract";
+import { extractPixCopiaECola } from "@/lib/pix-qr-extract";
 import { onlyDigits } from "@/lib/cnpj";
 import { formatBytes } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ interface Rascunho {
   valor: string;
   numeroDocumento: string;
   codigoBarras?: string;
+  pixCopiaECola?: string;
   avisoExtracao?: string;
 }
 
@@ -81,6 +83,8 @@ async function montarRascunho(file: File, clients: Client[]): Promise<Rascunho> 
     avisoExtracao = "Alguns campos não foram identificados — confira antes de importar.";
   }
 
+  const pixCopiaECola = await extractPixCopiaECola(file).catch(() => undefined);
+
   return {
     key,
     file,
@@ -91,6 +95,7 @@ async function montarRascunho(file: File, clients: Client[]): Promise<Rascunho> 
     valor: extraido.valor !== undefined ? String(extraido.valor) : "",
     numeroDocumento: extraido.numeroDocumento ?? "",
     codigoBarras: extraido.codigoBarras,
+    pixCopiaECola,
     avisoExtracao,
   };
 }
@@ -183,6 +188,7 @@ export function GuiaFiscalBulkImportDialog({ open, onOpenChange }: { open: boole
           valorOriginal: Number(r.valor) || 0,
           numeroDocumento: r.numeroDocumento || undefined,
           codigoBarras: r.codigoBarras,
+          pixCopiaECola: r.pixCopiaECola,
           arquivoUrl: doc.url,
           paga: false,
         });

@@ -1,6 +1,7 @@
 import { uploadDocumento } from "@/lib/upload-documento";
 import { extractPdfText } from "@/lib/pdf-text";
 import { extractGuiaFiscal } from "@/lib/guia-fiscal-extract";
+import { extractPixCopiaECola } from "@/lib/pix-qr-extract";
 import type { CategoriaDctfWeb } from "@/lib/integra-contador";
 import type { Documento } from "@/lib/types";
 
@@ -17,6 +18,7 @@ interface ResultadoRecalculoOficial {
   valor?: number;
   numeroDocumento?: string;
   codigoBarras?: string;
+  pixCopiaECola?: string;
 }
 
 /** Pede ao Integra Contador (SERPRO) um DARF/DCTFWeb já recalculado e
@@ -57,6 +59,7 @@ export async function recalcularGuiaDctfWebOficial(params: {
 
   const texto = await extractPdfText(arquivo).catch(() => "");
   const extraido = texto ? extractGuiaFiscal(texto) : {};
+  const pixCopiaECola = await extractPixCopiaECola(arquivo).catch(() => undefined);
 
   return {
     documento,
@@ -64,6 +67,7 @@ export async function recalcularGuiaDctfWebOficial(params: {
     valor: extraido.valor,
     numeroDocumento: extraido.numeroDocumento,
     codigoBarras: extraido.codigoBarras,
+    pixCopiaECola,
   };
 }
 
@@ -102,12 +106,14 @@ export async function recalcularDasSimplesNacionalOficial(params: {
     });
     const texto = await extractPdfText(arquivo).catch(() => "");
     const extraido = texto ? extractGuiaFiscal(texto) : {};
+    const pixCopiaECola = await extractPixCopiaECola(arquivo).catch(() => undefined);
     resultados.push({
       documento,
       vencimento: extraido.vencimento,
       valor: extraido.valor,
       numeroDocumento: extraido.numeroDocumento,
       codigoBarras: extraido.codigoBarras,
+      pixCopiaECola,
     });
   }
   return resultados;

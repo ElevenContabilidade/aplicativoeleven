@@ -1168,6 +1168,9 @@ export interface GuiaFiscal {
   /** Linha digitável (código de barras) lida do próprio PDF, pra o cliente
    * copiar e colar no banco sem precisar abrir o documento. */
   codigoBarras?: string;
+  /** Código PIX "copia e cola" (BR Code), decodificado do QR code do próprio
+   * PDF — não existe como texto no documento, só dentro da imagem do QR. */
+  pixCopiaECola?: string;
   paga?: boolean;
   dataPagamento?: string;
 }

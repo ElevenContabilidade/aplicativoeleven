@@ -33,6 +33,8 @@ import {
   Calculator,
   Barcode,
   Copy,
+  QrCode,
+  Share,
 } from "lucide-react";
 import { EleveLogo } from "@/components/brand/logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -154,12 +156,26 @@ export default function ClientPortalPage() {
   const [recalculoDetalhe, setRecalculoDetalhe] = useState<RecalculoGuia | null>(null);
   const [recalculandoOficial, setRecalculandoOficial] = useState(false);
   const [erroRecalculoOficial, setErroRecalculoOficial] = useState<string | null>(null);
-  const [codigoBarrasCopiado, setCodigoBarrasCopiado] = useState(false);
+  const [copiado, setCopiado] = useState<"barras" | "pix" | "link" | null>(null);
 
-  async function copiarCodigoBarras(codigo: string) {
+  async function copiar(tipo: "barras" | "pix" | "link", codigo: string) {
     await navigator.clipboard.writeText(codigo);
-    setCodigoBarrasCopiado(true);
-    setTimeout(() => setCodigoBarrasCopiado(false), 2000);
+    setCopiado(tipo);
+    setTimeout(() => setCopiado((atual) => (atual === tipo ? null : atual)), 2000);
+  }
+
+  /** "Compartilhar guia" — usa o compartilhamento nativo do celular quando
+   * disponível (mesma ideia do NIBO); sem suporte, só copia o link. */
+  async function compartilharGuia(url: string) {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Guia fiscal", url });
+        return;
+      } catch {
+        // cancelado pelo usuário ou sem suporte — cai no fallback de copiar
+      }
+    }
+    await copiar("link", url);
   }
   const [gestaoAberta, setGestaoAberta] = useState(false);
   const [contaFiltro, setContaFiltro] = useState<string>("todas");
@@ -395,6 +411,7 @@ export default function ClientPortalPage() {
             valorOriginal: primeiro.valor ?? guia.valorOriginal,
             numeroDocumento: primeiro.numeroDocumento ?? guia.numeroDocumento,
             codigoBarras: primeiro.codigoBarras ?? guia.codigoBarras,
+            pixCopiaECola: primeiro.pixCopiaECola ?? guia.pixCopiaECola,
             arquivoUrl: primeiro.documento.url,
             paga: false,
             dataPagamento: undefined,
@@ -415,6 +432,7 @@ export default function ClientPortalPage() {
           valorOriginal: resultado.valor ?? guia.valorOriginal,
           numeroDocumento: resultado.numeroDocumento ?? guia.numeroDocumento,
           codigoBarras: resultado.codigoBarras ?? guia.codigoBarras,
+          pixCopiaECola: resultado.pixCopiaECola ?? guia.pixCopiaECola,
           arquivoUrl: resultado.documento.url,
           paga: false,
           dataPagamento: undefined,
@@ -976,14 +994,36 @@ export default function ClientPortalPage() {
                 </a>
               )}
 
+              {guiaDetalhe.arquivoUrl && (
+                <button
+                  type="button"
+                  onClick={() => compartilharGuia(guiaDetalhe.arquivoUrl!)}
+                  className="flex w-full items-center gap-2.5 rounded-xl border border-sand-200 bg-sand-50 px-3.5 py-3 text-left text-sm font-medium text-sand-800 hover:bg-sand-100"
+                >
+                  {copiado === "link" ? <Copy className="size-4 text-status-success" /> : <Share className="size-4 text-wine-600" />}
+                  {copiado === "link" ? "Link copiado!" : "Compartilhar guia"}
+                </button>
+              )}
+
               {guiaDetalhe.codigoBarras && (
                 <button
                   type="button"
-                  onClick={() => copiarCodigoBarras(guiaDetalhe.codigoBarras!)}
+                  onClick={() => copiar("barras", guiaDetalhe.codigoBarras!)}
                   className="flex w-full items-center gap-2.5 rounded-xl border border-sand-200 bg-sand-50 px-3.5 py-3 text-left text-sm font-medium text-sand-800 hover:bg-sand-100"
                 >
-                  {codigoBarrasCopiado ? <Copy className="size-4 text-status-success" /> : <Barcode className="size-4 text-wine-600" />}
-                  {codigoBarrasCopiado ? "Código copiado!" : "Copiar código de barras"}
+                  {copiado === "barras" ? <Copy className="size-4 text-status-success" /> : <Barcode className="size-4 text-wine-600" />}
+                  {copiado === "barras" ? "Código copiado!" : "Copiar código de barras"}
+                </button>
+              )}
+
+              {guiaDetalhe.pixCopiaECola && (
+                <button
+                  type="button"
+                  onClick={() => copiar("pix", guiaDetalhe.pixCopiaECola!)}
+                  className="flex w-full items-center gap-2.5 rounded-xl border border-sand-200 bg-sand-50 px-3.5 py-3 text-left text-sm font-medium text-sand-800 hover:bg-sand-100"
+                >
+                  {copiado === "pix" ? <Copy className="size-4 text-status-success" /> : <QrCode className="size-4 text-wine-600" />}
+                  {copiado === "pix" ? "Código copiado!" : "Copiar código do PIX"}
                 </button>
               )}
 
@@ -998,37 +1038,31 @@ export default function ClientPortalPage() {
               </div>
 
               {vencida && !guiaDetalhe.paga && (guiaDetalhe.tipo === "DARF" || guiaDetalhe.tipo === "DAS") && (
-                <div className="space-y-2.5 rounded-xl border border-status-danger/30 bg-status-danger/5 p-3.5">
+                <>
                   <p className="text-xs text-status-danger">
                     Documento vencido. Caso não tenha sido pago, recalcule pra gerar o documento atualizado direto com a
                     Receita Federal.
                   </p>
-                  {erroRecalculoOficial && <p className="rounded-md bg-white px-2.5 py-2 text-xs text-status-danger">{erroRecalculoOficial}</p>}
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    disabled={recalculandoOficial}
-                    onClick={() => recalcularOficialmente(guiaDetalhe)}
-                  >
+                  {erroRecalculoOficial && <p className="rounded-md bg-status-danger/5 px-2.5 py-2 text-xs text-status-danger">{erroRecalculoOficial}</p>}
+                  <Button className="w-full" disabled={recalculandoOficial} onClick={() => recalcularOficialmente(guiaDetalhe)}>
                     <Calculator className="size-3.5" /> {recalculandoOficial ? "Recalculando..." : "Recalcular documento"}
                   </Button>
-                </div>
+                </>
               )}
 
               {vencida && !guiaDetalhe.paga && guiaDetalhe.tipo !== "DARF" && guiaDetalhe.tipo !== "DAS" && (
-                <div className="space-y-2.5 rounded-xl border border-status-danger/30 bg-status-danger/5 p-3.5">
+                <>
                   <p className="text-xs text-status-danger">
                     Documento vencido. Caso não tenha sido pago, recalcule pra ver o valor atualizado com a multa de mora.
                   </p>
                   {recalculoDetalhe && (
-                    <p className="rounded-md bg-white px-2.5 py-2 text-xs text-sand-700">
+                    <p className="rounded-md bg-sand-50 px-2.5 py-2 text-xs text-sand-700">
                       {recalculoDetalhe.diasAtraso} dia{recalculoDetalhe.diasAtraso === 1 ? "" : "s"} de atraso — multa de{" "}
                       {recalculoDetalhe.percentualMulta.toFixed(2)}% ({formatCurrency(recalculoDetalhe.valorMulta)}). Valor atualizado:{" "}
                       <strong>{formatCurrency(recalculoDetalhe.valorAtualizado)}</strong>.
                     </p>
                   )}
                   <Button
-                    variant="outline"
                     className="w-full"
                     onClick={() => setRecalculoDetalhe(recalcularGuiaFiscal(guiaDetalhe.valorOriginal, guiaDetalhe.vencimento))}
                   >
@@ -1037,7 +1071,7 @@ export default function ClientPortalPage() {
                   <p className="text-[10px] text-sand-400">
                     Estimativa (multa de mora de 0,33% ao dia, até 20%) — não substitui a guia oficial atualizada.
                   </p>
-                </div>
+                </>
               )}
             </div>
           </PortalSheet>
