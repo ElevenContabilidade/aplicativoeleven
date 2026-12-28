@@ -1165,6 +1165,9 @@ export interface GuiaFiscal {
   observacao?: string;
   /** Link do PDF da guia, salvo no Drive do cliente (categoria Guias). */
   arquivoUrl?: string;
+  /** Linha digitável (código de barras) lida do próprio PDF, pra o cliente
+   * copiar e colar no banco sem precisar abrir o documento. */
+  codigoBarras?: string;
   paga?: boolean;
   dataPagamento?: string;
 }

@@ -31,6 +31,8 @@ import {
   Pencil,
   Trash2,
   Calculator,
+  Barcode,
+  Copy,
 } from "lucide-react";
 import { EleveLogo } from "@/components/brand/logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -147,6 +149,13 @@ export default function ClientPortalPage() {
   const [filtroPagar, setFiltroPagar] = useState<"Todos" | "Em aberto" | "Vencidos" | "Pagos">("Todos");
   const [detalheGuiaId, setDetalheGuiaId] = useState<string | null>(null);
   const [recalculoDetalhe, setRecalculoDetalhe] = useState<RecalculoGuia | null>(null);
+  const [codigoBarrasCopiado, setCodigoBarrasCopiado] = useState(false);
+
+  async function copiarCodigoBarras(codigo: string) {
+    await navigator.clipboard.writeText(codigo);
+    setCodigoBarrasCopiado(true);
+    setTimeout(() => setCodigoBarrasCopiado(false), 2000);
+  }
   const [gestaoAberta, setGestaoAberta] = useState(false);
   const [contaFiltro, setContaFiltro] = useState<string>("todas");
   const [novaContaAberta, setNovaContaAberta] = useState(false);
@@ -903,6 +912,17 @@ export default function ClientPortalPage() {
                 >
                   <Eye className="size-4 text-wine-600" /> Visualizar documento
                 </a>
+              )}
+
+              {guiaDetalhe.codigoBarras && (
+                <button
+                  type="button"
+                  onClick={() => copiarCodigoBarras(guiaDetalhe.codigoBarras!)}
+                  className="flex w-full items-center gap-2.5 rounded-xl border border-sand-200 bg-sand-50 px-3.5 py-3 text-left text-sm font-medium text-sand-800 hover:bg-sand-100"
+                >
+                  {codigoBarrasCopiado ? <Copy className="size-4 text-status-success" /> : <Barcode className="size-4 text-wine-600" />}
+                  {codigoBarrasCopiado ? "Código copiado!" : "Copiar código de barras"}
+                </button>
               )}
 
               <div className="flex items-center justify-between rounded-xl border border-sand-200 bg-white px-3.5 py-3">

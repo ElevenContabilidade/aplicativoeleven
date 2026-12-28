@@ -25,6 +25,7 @@ interface Rascunho {
   vencimento: string; // "YYYY-MM-DD"
   valor: string;
   numeroDocumento: string;
+  codigoBarras?: string;
   avisoExtracao?: string;
 }
 
@@ -89,6 +90,7 @@ async function montarRascunho(file: File, clients: Client[]): Promise<Rascunho> 
     vencimento: extraido.vencimento ?? "",
     valor: extraido.valor !== undefined ? String(extraido.valor) : "",
     numeroDocumento: extraido.numeroDocumento ?? "",
+    codigoBarras: extraido.codigoBarras,
     avisoExtracao,
   };
 }
@@ -164,6 +166,7 @@ export function GuiaFiscalBulkImportDialog({ open, onOpenChange }: { open: boole
           vencimento: r.vencimento,
           valorOriginal: Number(r.valor) || 0,
           numeroDocumento: r.numeroDocumento || undefined,
+          codigoBarras: r.codigoBarras,
           arquivoUrl: doc.url,
           paga: false,
         });

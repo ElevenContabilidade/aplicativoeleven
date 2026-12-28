@@ -119,6 +119,19 @@ const NUMERO_DOCUMENTO_KEYWORDS = ["número do documento", "numero do documento"
  * barra) de propósito, pra nunca confundir com uma data dd/mm/aaaa. */
 const NUMERO_DOCUMENTO_RE = /\d{2}(?:\.\d+){2,}-\d+/;
 
+/** Linha digitável padrão Receita Federal/INSS pras guias de arrecadação:
+ * 4 blocos de 11 dígitos + 1 dígito verificador cada (48 dígitos no total),
+ * separados por espaço — diferente do boleto bancário comum (47 dígitos em
+ * 5 blocos). Pega a PRIMEIRA ocorrência (a que vem isolada, perto de
+ * "Autenticação Mecânica" — a segunda, mais pro fim do documento, costuma
+ * vir colada em outros textos como CNPJ/Número/Valor). */
+const CODIGO_BARRAS_RE = /(\d{11})\s*(\d)\s+(\d{11})\s*(\d)\s+(\d{11})\s*(\d)\s+(\d{11})\s*(\d)/;
+
+function extractCodigoBarras(text: string): string | undefined {
+  const match = text.match(CODIGO_BARRAS_RE);
+  return match ? match.slice(1, 9).join("") : undefined;
+}
+
 const TIPO_GUIA_KEYWORDS: { tipo: "DAS" | "GPS" | "DARF"; keywords: string[] }[] = [
   { tipo: "DAS", keywords: ["simples nacional", "documento de arrecadação do simples"] },
   { tipo: "GPS", keywords: ["guia da previdência social", "guia da previdencia social"] },
@@ -148,6 +161,7 @@ export interface ExtractedGuiaFiscal {
   vencimento?: string; // "YYYY-MM-DD"
   valor?: number;
   numeroDocumento?: string;
+  codigoBarras?: string;
 }
 
 /** Best-effort: lê CNPJ, competência, vencimento e valor total de uma guia
@@ -170,5 +184,6 @@ export function extractGuiaFiscal(rawText: string): ExtractedGuiaFiscal {
     // é sempre o Total).
     valor: currencyNear(text, VALOR_KEYWORDS) ?? currencyLastNear(text, ["totais"], 200),
     numeroDocumento: nearAny(text, NUMERO_DOCUMENTO_KEYWORDS, 80, NUMERO_DOCUMENTO_RE)?.[0],
+    codigoBarras: extractCodigoBarras(text),
   };
 }
